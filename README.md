@@ -51,16 +51,18 @@
 <a id="features"></a>
 <h2 align="center">✨ 功能介绍 · Features</h2>
 
+<p align="center">单文件免安装，支持在 <b>Windows Terminal</b>、<b>VS Code</b> 及 <b>Linux / macOS</b> 终端中运行。</p>
+
 <div align="center">
 
-<p>单文件免安装，支持在 <b>Windows Terminal</b>、<b>VS Code</b> 及 <b>Linux / macOS</b> 终端中运行。</p>
-
-<p><b>🔌 串口调试 · Serial</b> — 自动识别串口，支持自定义波特率、流控与断线重连</p>
-<p><b>🌐 网络调试 · Network</b> — 支持 SSH / Telnet / WS / TCP / UDP</p>
-<p><b>📁 文件传输 · X / Y / ZMODEM</b> — 系统文件框选文件收发，顶部实时进度条</p>
-<p><b>🔍 搜索与过滤 · Search</b> — 支持高亮、正则 <code>.*</code>、大小写 <code>Aa</code> 与过滤模式</p>
-<p><b>🧩 终端集成 · Integration</b> — 「设置」内一键添加或移除 Windows Terminal / VS Code</p>
-<p><b>🎨 编码与辅助 · Utilities</b> — 支持 UTF-8 / GBK、时间戳、日志保存与循环发送</p>
+| 功能 · Feature | 说明 · Description |
+| :--- | :--- |
+| **🔌 串口调试 · Serial** | 自动识别串口，支持自定义波特率、流控与断线重连 · Auto-detect ports, custom baud &amp; reconnect |
+| **🌐 网络调试 · Network** | 支持 SSH / Telnet / WS / TCP / UDP · Supports SSH, Telnet, WS/WSS, TCP &amp; UDP |
+| **📁 文件传输 · File Transfer** | 系统文件框选文件收发，顶部实时进度条 · Native file dialog for X/Y/ZMODEM &amp; progress bar |
+| **🔍 搜索与过滤 · Search** | 支持高亮、正则 `.*`、大小写 `Aa` 与过滤模式 · Highlight, regex `.*`, case &amp; filter mode |
+| **🧩 终端集成 · Integration** | 「设置」内一键添加或移除 Windows Terminal / VS Code · One-click terminal profile setup |
+| **🎨 编码与辅助 · Utilities** | 支持 UTF-8 / GBK、时间戳、日志保存与循环发送 · Encoding, timestamps, logging &amp; repeat |
 
 </div>
 
@@ -71,8 +73,10 @@
 
 <div align="center">
 
-<p><b>🔌 连接串口 · Serial</b>：<code>端口</code> → <code>串口</code> → 选择串口号与波特率（按 <kbd>e</kbd> 自定义）→ <code>连接</code></p>
-<p><b>🌐 连接网络 · Network</b>：<code>端口</code> → <code>网络</code> → 选择协议并填写主机端口 → <code>连接</code></p>
+| 方式 · Mode | 操作流程 · Steps |
+| :--- | :--- |
+| **🔌 连接串口 · Serial** | `端口` → `串口` → 选择串口号与波特率 → `连接` · `Port` → `Serial` → pick port &amp; baud → `Connect` |
+| **🌐 连接网络 · Network** | `端口` → `网络` → 选择协议并填写主机端口 → `连接` · `Port` → `Network` → protocol &amp; host → `Connect` |
 
 </div>
 
