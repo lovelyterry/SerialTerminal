@@ -40,11 +40,11 @@
 <div align="center">
   <p>
     <img src="docs/images/port-panel.png" alt="端口配置界面 / Port Settings" width="100%"><br>
-    <b>端口配置</b><br><sub>Port &amp; Connection</sub>
+    <b>端口配置 · Port &amp; Connection</b>
   </p>
   <p>
     <img src="docs/images/settings-panel.png" alt="设置面板 / General Settings" width="100%"><br>
-    <b>设置面板</b><br><sub>Settings &amp; Integration</sub>
+    <b>设置面板 · Settings &amp; Integration</b>
   </p>
 </div>
 
@@ -61,36 +61,36 @@
 <table width="100%">
   <tr>
     <td width="50%" valign="top">
-      <h4>🔌 串口调试<br><sub>Serial Debug</sub></h4>
+      <h4>🔌 串口调试 · Serial Debug</h4>
       自动识别可用串口，支持自定义波特率、数据位、校验位、停止位、流控和断线自动重连。<br>
           <sub>Auto-detects serial ports with custom baud rates, framing, flow control, and auto-reconnect.</sub>
     </td>
     <td width="50%" valign="top">
-      <h4>🌐 网络调试<br><sub>Network Protocols</sub></h4>
+      <h4>🌐 网络调试 · Network Protocols</h4>
       支持 <b>SSH</b>、<b>Telnet</b>、<b>WS/WSS</b>、<b>TCP</b> 和 <b>UDP</b>。<br>
       <sub>Supports SSH, Telnet, WS/WSS, TCP, and UDP.</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h4>📁 文件传输<br><sub>X / Y / ZMODEM</sub></h4>
+      <h4>📁 文件传输 · X / Y / ZMODEM</h4>
       通过系统文件框选文件收发；对端发起 ZMODEM 时自动弹窗接收，顶部显示进度条与取消按钮。<br>
       <sub>Native file dialogs for X/Y/ZMODEM, auto-receive popup for ZMODEM, and a top progress bar with cancel button.</sub>
     </td>
     <td width="50%" valign="top">
-      <h4>🔍 搜索与过滤<br><sub>Search &amp; Filter</sub></h4>
+      <h4>🔍 搜索与过滤 · Search &amp; Filter</h4>
       支持关键字高亮、正则 <code>.*</code>、区分大小写 <code>Aa</code>，以及只看命中行的<b>过滤模式</b>。<br>
       <sub>Keyword highlighting, regex <code>.*</code>, case sensitivity <code>Aa</code>, and Filter mode for matching lines only.</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h4>🧩 终端标签页集成<br><sub>Terminal Integration</sub></h4>
+      <h4>🧩 终端标签页集成 · Terminal Integration</h4>
       在「设置」里可直接把程序添加到 <b>Windows Terminal</b> 或 <b>VS Code</b>，不用手动改 JSON 配置。<br>
       <sub>Add or remove Serial Terminal in Windows Terminal and VS Code directly from Settings—no JSON editing needed.</sub>
     </td>
     <td width="50%" valign="top">
-      <h4>🎨 编码与辅助<br><sub>Encoding &amp; Utilities</sub></h4>
+      <h4>🎨 编码与辅助 · Encoding &amp; Utilities</h4>
       支持 <b>UTF-8 / GBK</b> 切换、时间戳、保存日志、定时循环发送、多语言界面和收发速率统计。<br>
       <sub>UTF-8 / GBK encoding, timestamps, log saving, timed repeat send, multi-language UI, and live transfer stats.</sub>
     </td>
@@ -105,7 +105,7 @@
 <table width="100%">
   <tr>
     <td width="50%" valign="top">
-      <h4>🔌 连接串口<br><sub>Serial</sub></h4>
+      <h4>🔌 连接串口 · Serial</h4>
       <ol>
         <li>点击 <b>端口</b>，连接方式选择 <b>串口</b>。</li>
         <li>选择 <b>串口号</b> 与 <b>波特率</b>，选中波特率按 <kbd>e</kbd> 可自定义。</li>
@@ -113,7 +113,7 @@
       </ol>
     </td>
     <td width="50%" valign="top">
-      <h4>🌐 连接网络<br><sub>Network</sub></h4>
+      <h4>🌐 连接网络 · Network</h4>
       <ol>
         <li>点击 <b>端口</b>，连接方式选择 <b>网络</b>。</li>
         <li>选择 <b>SSH / Telnet / WS/WSS / TCP / UDP</b>，填写主机、端口与角色/私钥。</li>
