@@ -3,7 +3,7 @@
 <h1>Serial Terminal</h1>
 
 <h3>Cross-Platform Serial &amp; Network Terminal Assistant</h3>
-<p><strong>直接在终端里使用的串口与网络调试工具，支持添加到 Windows Terminal 和 VS Code 标签页</strong></p>
+<p><strong>直接在终端里使用的串口与网络或网络登陆TTY，支持添加到 Windows Terminal 和 VS Code 标签页</strong></p>
 
 <p>
   <a href="https://github.com/lovelyterry/SerialTerminal/releases"><img src="https://img.shields.io/github/v/release/lovelyterry/SerialTerminal?style=flat-square&label=Version&color=2563eb" alt="Version"></a>
@@ -37,11 +37,11 @@
 
 <div align="center">
   <p>
-    <img src="docs/images/port-panel.png" alt="端口配置界面 / Port Settings" width="100%"><br>
+    <img src="assert/ScreenShot_599.png" alt="端口配置界面 / Port Settings" width="100%"><br>
     <b>端口配置 · Port &amp; Connection</b>
   </p>
   <p>
-    <img src="docs/images/settings-panel.png" alt="设置面板 / General Settings" width="100%"><br>
+    <img src="assert/ScreenShot_526.png" alt="设置面板 / General Settings" width="100%"><br>
     <b>设置面板 · Settings &amp; Integration</b>
   </p>
 </div>

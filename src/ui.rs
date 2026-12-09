@@ -405,7 +405,8 @@ pub enum SettingItem {
     RepeatSend,
     ScrollbackLines,
     FileTransfer,
-    TerminalIntegration,
+    IntegrateWindowsTerminal,
+    IntegrateVsCode,
     Language,
     ConnectToggle,
 }
@@ -427,7 +428,6 @@ impl SettingItem {
                 | Self::Charset
                 | Self::Newline
                 | Self::FileTransfer
-                | Self::TerminalIntegration
                 | Self::Language
         )
     }
@@ -441,6 +441,8 @@ impl SettingItem {
                 | Self::AutoReconnect
                 | Self::ShowInputBox
                 | Self::SaveToFile
+                | Self::IntegrateWindowsTerminal
+                | Self::IntegrateVsCode
         )
     }
 
@@ -493,20 +495,26 @@ impl SettingItem {
                 }
                 items
             }
-            SettingsTab::Advanced => vec![
-                Self::Charset,
-                Self::Newline,
-                Self::Timestamp,
-                Self::Echo,
-                Self::AutoReconnect,
-                Self::ShowInputBox,
-                Self::SaveToFile,
-                Self::RepeatSend,
-                Self::ScrollbackLines,
-                Self::FileTransfer,
-                Self::TerminalIntegration,
-                Self::Language,
-            ],
+            SettingsTab::Advanced => {
+                let mut items = vec![
+                    Self::Charset,
+                    Self::Newline,
+                    Self::Timestamp,
+                    Self::Echo,
+                    Self::AutoReconnect,
+                    Self::ShowInputBox,
+                    Self::SaveToFile,
+                    Self::RepeatSend,
+                    Self::ScrollbackLines,
+                    Self::FileTransfer,
+                ];
+                if cfg!(windows) {
+                    items.push(Self::IntegrateWindowsTerminal);
+                }
+                items.push(Self::IntegrateVsCode);
+                items.push(Self::Language);
+                items
+            }
         }
     }
 
@@ -533,7 +541,6 @@ pub enum PreInputAction {
     Quit,
     ClearSend,
     ClearRx,
-    ClearStats,
     ToggleStatsMode,
     Send,
     Search,
@@ -1125,11 +1132,29 @@ pub fn build_setting_rows(app: &AppState) -> Vec<(SettingItem, &'static str, Str
                 l.t(Tr::Select).to_string(),
                 active_palette().accent,
             ));
+            if cfg!(windows) {
+                let (wt_val, wt_col) = if app.wt_integrated {
+                    (l.t(Tr::UninstallAction).to_string(), active_palette().danger_fg)
+                } else {
+                    (l.t(Tr::IntegrateAction).to_string(), active_palette().accent)
+                };
+                rows.push((
+                    SettingItem::IntegrateWindowsTerminal,
+                    "Windows Terminal",
+                    wt_val,
+                    wt_col,
+                ));
+            }
+            let (vs_val, vs_col) = if app.vscode_integrated {
+                (l.t(Tr::UninstallAction).to_string(), active_palette().danger_fg)
+            } else {
+                (l.t(Tr::IntegrateAction).to_string(), active_palette().accent)
+            };
             rows.push((
-                SettingItem::TerminalIntegration,
-                l.t(Tr::TerminalIntegration),
-                l.t(Tr::Select).to_string(),
-                active_palette().accent,
+                SettingItem::IntegrateVsCode,
+                "VS Code",
+                vs_val,
+                vs_col,
             ));
             rows.push((
                 SettingItem::Language,
@@ -1956,13 +1981,6 @@ pub fn render_screen(screen_area: Rect, app: &AppState, hitmap: &mut HitMap) -> 
                 stats_label,
                 pal.accent,
                 pal.box_bg,
-                false,
-            ),
-            (
-                Some(PreInputAction::ClearStats),
-                format!(" {} ", l.t(Tr::Reset)),
-                pal.text_fg,
-                pal.btn_bg,
                 false,
             ),
             (

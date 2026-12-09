@@ -192,6 +192,8 @@ pub struct AppState {
     pub last_notice: String,
     pub in_settings: bool,
     pub show_input_box: bool,
+    pub wt_integrated: bool,
+    pub vscode_integrated: bool,
     pub panel_collapsed: bool,
     pub input_box_height: u16,
     pub focus_input_in_split: bool,
@@ -370,6 +372,12 @@ impl AppState {
             last_notice: String::new(),
             in_settings: true,
             show_input_box: p.show_input_box,
+            wt_integrated: crate::integration::is_integrated(
+                crate::integration::IntegrationTarget::WindowsTerminal,
+            ),
+            vscode_integrated: crate::integration::is_integrated(
+                crate::integration::IntegrationTarget::VsCode,
+            ),
             panel_collapsed: false,
             input_box_height: init_box_h,
             focus_input_in_split: false,
@@ -1037,6 +1045,20 @@ impl AppState {
         }
     }
 
+    fn run_integration(&mut self, target: crate::integration::IntegrationTarget, install: bool) {
+        match crate::integration::integrate(target, install) {
+            Ok(msg) | Err(msg) => {
+                self.last_notice = msg;
+            }
+        }
+        self.wt_integrated = crate::integration::is_integrated(
+            crate::integration::IntegrationTarget::WindowsTerminal,
+        );
+        self.vscode_integrated =
+            crate::integration::is_integrated(crate::integration::IntegrationTarget::VsCode);
+        self.title_dirty = true;
+    }
+
     fn cancel_transfer(&mut self) {
         if let Some(mut zm) = self.zmodem.take() {
             let mut to_send = Vec::new();
@@ -1299,6 +1321,17 @@ impl AppState {
         !self.in_settings && !self.show_input_box
     }
 
+    fn reconnect_if_active(&mut self) {
+        if self.is_connected() || self.is_connecting() {
+            self.transport = None;
+            self.connecting = None;
+            self.next_reconnect_at = None;
+            self.pins = PinState::default();
+            self.net_clients = 0;
+            self.start_connect();
+        }
+    }
+
     fn toggle_connection(&mut self) {
         if self.is_current_mode_connected() {
             self.transport = None;
@@ -1423,6 +1456,9 @@ impl AppState {
                             self.net_cfg.ssh_key_path = path.to_string_lossy().to_string();
                             self.save_config();
                             self.last_notice = format!("已选择私钥 {}", path.display());
+                            if self.is_current_mode_connected() || self.is_connecting() {
+                                self.reconnect_if_active();
+                            }
                         }
                     }
                     self.title_dirty = true;
@@ -1827,16 +1863,6 @@ impl AppState {
             .into_iter()
             .map(String::from)
             .collect(),
-            SettingItem::TerminalIntegration => {
-                let mut opts = Vec::new();
-                if cfg!(windows) {
-                    opts.push(l.t(Tr::IntegrateAddWt).to_string());
-                    opts.push(l.t(Tr::IntegrateRemoveWt).to_string());
-                }
-                opts.push(l.t(Tr::IntegrateAddVscode).to_string());
-                opts.push(l.t(Tr::IntegrateRemoveVscode).to_string());
-                opts
-            }
             SettingItem::Language => LanguageMode::ALL
                 .iter()
                 .map(|m| m.label(l).to_string())
@@ -1904,7 +1930,7 @@ impl AppState {
                 .iter()
                 .position(|&n| n == self.serial_cfg.newline)
                 .unwrap_or(0),
-            SettingItem::FileTransfer | SettingItem::TerminalIntegration => 0,
+            SettingItem::FileTransfer => 0,
             SettingItem::Language => LanguageMode::ALL
                 .iter()
                 .position(|&m| m == self.language_mode)
@@ -1922,22 +1948,32 @@ impl AppState {
         let Some(item) = self.dropdown.take().map(|d| d.item) else {
             return;
         };
+        let mut conn_changed = false;
         match item {
             SettingItem::TransportMode => {
-                if !self.is_connected() {
-                    self.is_network = idx == 1;
+                let next_net = idx == 1;
+                if self.is_network != next_net {
+                    self.is_network = next_net;
                     self.next_reconnect_at = None;
                     self.settings_scroll = 0;
+                    conn_changed = true;
                 }
             }
             SettingItem::SerialPort => {
                 if idx < self.cached_ports.len() {
-                    self.serial_cfg.port_name = self.cached_ports[idx].port_name.clone();
+                    let next_port = self.cached_ports[idx].port_name.clone();
+                    if self.serial_cfg.port_name != next_port {
+                        self.serial_cfg.port_name = next_port;
+                        conn_changed = true;
+                    }
                 }
             }
             SettingItem::BaudRate => {
                 if idx < BAUD_PRESETS.len() {
-                    self.serial_cfg.baud_rate = BAUD_PRESETS[idx];
+                    if self.serial_cfg.baud_rate != BAUD_PRESETS[idx] {
+                        self.serial_cfg.baud_rate = BAUD_PRESETS[idx];
+                        conn_changed = true;
+                    }
                 } else {
                     self.start_inline_edit(
                         SettingItem::BaudRate,
@@ -1946,23 +1982,35 @@ impl AppState {
                 }
             }
             SettingItem::DataBits => {
-                if idx < DataBitsOption::ALL.len() {
+                if idx < DataBitsOption::ALL.len()
+                    && self.serial_cfg.data_bits != DataBitsOption::ALL[idx]
+                {
                     self.serial_cfg.data_bits = DataBitsOption::ALL[idx];
+                    conn_changed = true;
                 }
             }
             SettingItem::Parity => {
-                if idx < ParityOption::ALL.len() {
+                if idx < ParityOption::ALL.len()
+                    && self.serial_cfg.parity != ParityOption::ALL[idx]
+                {
                     self.serial_cfg.parity = ParityOption::ALL[idx];
+                    conn_changed = true;
                 }
             }
             SettingItem::StopBits => {
-                if idx < StopBitsOption::ALL.len() {
+                if idx < StopBitsOption::ALL.len()
+                    && self.serial_cfg.stop_bits != StopBitsOption::ALL[idx]
+                {
                     self.serial_cfg.stop_bits = StopBitsOption::ALL[idx];
+                    conn_changed = true;
                 }
             }
             SettingItem::FlowControl => {
-                if idx < FlowControlOption::ALL.len() {
+                if idx < FlowControlOption::ALL.len()
+                    && self.serial_cfg.flow_control != FlowControlOption::ALL[idx]
+                {
                     self.serial_cfg.flow_control = FlowControlOption::ALL[idx];
+                    conn_changed = true;
                 }
             }
             SettingItem::NetProtocol => {
@@ -1986,29 +2034,37 @@ impl AppState {
                     }),
                     _ => None,
                 };
-                if let Some(new_proto) = new_proto {
+                if let Some(new_proto) = new_proto
+                    && self.net_cfg.protocol != new_proto
+                {
                     let old_default = self.net_cfg.protocol.default_port();
                     self.net_cfg.protocol = new_proto;
                     self.next_reconnect_at = None;
                     if self.net_cfg.port == old_default {
                         self.net_cfg.port = new_proto.default_port();
                     }
+                    conn_changed = true;
                 }
             }
             SettingItem::NetRole => {
                 self.next_reconnect_at = None;
-                self.net_cfg.protocol = match (self.net_cfg.protocol, idx) {
+                let next_proto = match (self.net_cfg.protocol, idx) {
                     (NetProtocol::TcpClient | NetProtocol::TcpServer, 1) => NetProtocol::TcpServer,
                     (NetProtocol::TcpClient | NetProtocol::TcpServer, _) => NetProtocol::TcpClient,
                     (NetProtocol::UdpClient | NetProtocol::UdpServer, 1) => NetProtocol::UdpServer,
                     (NetProtocol::UdpClient | NetProtocol::UdpServer, _) => NetProtocol::UdpClient,
                     (other, _) => other,
                 };
+                if self.net_cfg.protocol != next_proto {
+                    self.net_cfg.protocol = next_proto;
+                    conn_changed = true;
+                }
             }
             SettingItem::NetIdleTimeout => {
                 const VALS: &[u64] = &[0, 30, 60, 120, 300];
-                if idx < VALS.len() {
+                if idx < VALS.len() && self.net_cfg.idle_timeout_secs != VALS[idx] {
                     self.net_cfg.idle_timeout_secs = VALS[idx];
+                    conn_changed = true;
                 }
             }
             SettingItem::Charset => {
@@ -2074,33 +2130,19 @@ impl AppState {
                     }
                 }
             }
-            SettingItem::TerminalIntegration => {
-                use crate::integration::{IntegrationTarget, integrate};
-                let res = if cfg!(windows) {
-                    match idx {
-                        0 => integrate(IntegrationTarget::WindowsTerminal, true),
-                        1 => integrate(IntegrationTarget::WindowsTerminal, false),
-                        2 => integrate(IntegrationTarget::VsCode, true),
-                        _ => integrate(IntegrationTarget::VsCode, false),
-                    }
-                } else {
-                    match idx {
-                        0 => integrate(IntegrationTarget::VsCode, true),
-                        _ => integrate(IntegrationTarget::VsCode, false),
-                    }
-                };
-                match res {
-                    Ok(msg) | Err(msg) => {
-                        self.last_notice = msg;
-                    }
-                }
-            }
             SettingItem::Language => {
                 if idx < LanguageMode::ALL.len() {
                     self.language_mode = LanguageMode::ALL[idx];
                 }
             }
             _ => {}
+        }
+        if conn_changed
+            && (item == SettingItem::TransportMode
+                || self.is_current_mode_connected()
+                || self.is_connecting())
+        {
+            self.reconnect_if_active();
         }
         self.title_dirty = true;
         self.save_config();
@@ -2109,10 +2151,6 @@ impl AppState {
     fn activate_setting(&mut self, item: SettingItem) {
         match item {
             SettingItem::TransportMode => {
-                if self.is_connected() {
-                    self.last_notice = "请先断开再切换连接方式".to_string();
-                    return;
-                }
                 self.open_dropdown(SettingItem::TransportMode);
             }
             SettingItem::ConnectToggle => self.toggle_connection(),
@@ -2124,82 +2162,38 @@ impl AppState {
                 }
             }
             SettingItem::SerialPort => {
-                if self.is_current_mode_connected() {
-                    self.last_notice = "请先断开再切换串口".to_string();
-                    return;
-                }
                 self.open_dropdown(SettingItem::SerialPort);
             }
             SettingItem::BaudRate => {
-                if self.is_current_mode_connected() {
-                    self.last_notice = "请先断开再修改波特率".to_string();
-                    return;
-                }
                 self.open_dropdown(SettingItem::BaudRate);
             }
             SettingItem::DataBits => {
-                if self.is_current_mode_connected() {
-                    self.last_notice = "请先断开再修改数据位".to_string();
-                } else {
-                    self.open_dropdown(SettingItem::DataBits);
-                }
+                self.open_dropdown(SettingItem::DataBits);
             }
             SettingItem::Parity => {
-                if self.is_current_mode_connected() {
-                    self.last_notice = "请先断开再修改校验位".to_string();
-                } else {
-                    self.open_dropdown(SettingItem::Parity);
-                }
+                self.open_dropdown(SettingItem::Parity);
             }
             SettingItem::StopBits => {
-                if self.is_current_mode_connected() {
-                    self.last_notice = "请先断开再修改停止位".to_string();
-                } else {
-                    self.open_dropdown(SettingItem::StopBits);
-                }
+                self.open_dropdown(SettingItem::StopBits);
             }
             SettingItem::FlowControl => {
-                if self.is_current_mode_connected() {
-                    self.last_notice = "请先断开再修改流控".to_string();
-                } else {
-                    self.open_dropdown(SettingItem::FlowControl);
-                }
+                self.open_dropdown(SettingItem::FlowControl);
             }
             SettingItem::NetProtocol => {
-                if self.is_current_mode_connected() {
-                    self.last_notice = "请先断开再切换协议".to_string();
-                    return;
-                }
                 self.open_dropdown(SettingItem::NetProtocol);
             }
             SettingItem::NetRole => {
-                if self.is_current_mode_connected() {
-                    self.last_notice = "请先断开再切换角色".to_string();
-                    return;
-                }
                 self.open_dropdown(SettingItem::NetRole);
             }
             SettingItem::NetHost => {
-                if self.is_current_mode_connected() {
-                    self.last_notice = "请先断开再修改IP".to_string();
-                    return;
-                }
                 self.editing_item = Some(SettingItem::NetHost);
                 self.edit_buf = self.net_cfg.host.clone();
             }
             SettingItem::NetPort => {
-                if self.is_current_mode_connected() {
-                    self.last_notice = "请先断开再修改端口".to_string();
-                    return;
-                }
                 self.editing_item = Some(SettingItem::NetPort);
                 self.edit_buf = self.net_cfg.port.to_string();
             }
             SettingItem::NetLocalPort => {
-                if self.is_current_mode_connected() {
-                    self.last_notice = "请先断开再修改本地端口".to_string();
-                    return;
-                }
                 self.editing_item = Some(SettingItem::NetLocalPort);
                 self.edit_buf = if self.net_cfg.local_port == 0 {
                     String::new()
@@ -2214,48 +2208,27 @@ impl AppState {
                 }
             }
             SettingItem::NetBroadcast => {
-                if self.is_current_mode_connected() {
-                    self.last_notice = "请先断开再修改广播".to_string();
-                    return;
-                }
                 self.net_cfg.udp_broadcast = !self.net_cfg.udp_broadcast;
+                if self.is_current_mode_connected() || self.is_connecting() {
+                    self.reconnect_if_active();
+                }
             }
             SettingItem::NetMulticast => {
-                if self.is_current_mode_connected() {
-                    self.last_notice = "请先断开再修改组播".to_string();
-                    return;
-                }
                 self.editing_item = Some(SettingItem::NetMulticast);
                 self.edit_buf = self.net_cfg.multicast_addr.clone();
             }
             SettingItem::NetIdleTimeout => {
-                if self.is_current_mode_connected() {
-                    self.last_notice = "请先断开再修改超时清理".to_string();
-                    return;
-                }
                 self.open_dropdown(SettingItem::NetIdleTimeout);
             }
             SettingItem::SshUser => {
-                if self.is_current_mode_connected() {
-                    self.last_notice = "请先断开再修改用户名".to_string();
-                    return;
-                }
                 self.editing_item = Some(SettingItem::SshUser);
                 self.edit_buf = self.net_cfg.ssh_user.clone();
             }
             SettingItem::SshPassword => {
-                if self.is_current_mode_connected() {
-                    self.last_notice = "请先断开再修改密码".to_string();
-                    return;
-                }
                 self.editing_item = Some(SettingItem::SshPassword);
                 self.edit_buf = self.net_cfg.ssh_password.clone();
             }
             SettingItem::SshKeyPath => {
-                if self.is_current_mode_connected() {
-                    self.last_notice = "请先断开再修改私钥路径".to_string();
-                    return;
-                }
                 if self.pending_dialog.is_some() {
                     self.last_notice = "已有文件对话框打开中".to_string();
                     return;
@@ -2339,8 +2312,17 @@ impl AppState {
             SettingItem::FileTransfer => {
                 self.open_dropdown(SettingItem::FileTransfer);
             }
-            SettingItem::TerminalIntegration => {
-                self.open_dropdown(SettingItem::TerminalIntegration);
+            SettingItem::IntegrateWindowsTerminal => {
+                self.run_integration(
+                    crate::integration::IntegrationTarget::WindowsTerminal,
+                    !self.wt_integrated,
+                );
+            }
+            SettingItem::IntegrateVsCode => {
+                self.run_integration(
+                    crate::integration::IntegrationTarget::VsCode,
+                    !self.vscode_integrated,
+                );
             }
             SettingItem::Language => {
                 self.open_dropdown(SettingItem::Language);
@@ -2379,13 +2361,17 @@ impl AppState {
             return;
         };
         let val = self.edit_buf.trim().to_string();
+        let mut conn_changed = false;
         match item {
             SettingItem::BaudRate => {
                 let re = RE_BAUD.get_or_init(|| Regex::new(r"^[1-9]\d*$").expect("valid regex"));
                 if re.is_match(&val)
                     && let Ok(b) = val.parse::<u32>()
                 {
-                    self.serial_cfg.baud_rate = b;
+                    if self.serial_cfg.baud_rate != b {
+                        self.serial_cfg.baud_rate = b;
+                        conn_changed = true;
+                    }
                 } else {
                     self.last_notice = "无效波特率".to_string();
                 }
@@ -2401,7 +2387,10 @@ impl AppState {
                     && (val.starts_with("ws://") || val.starts_with("wss://"))
                     && val.len() > 5;
                 if is_ws_url || re.is_match(&val) {
-                    self.net_cfg.host = val;
+                    if self.net_cfg.host != val {
+                        self.net_cfg.host = val;
+                        conn_changed = true;
+                    }
                 } else {
                     self.last_notice = "请输入有效的IP、主机名或WS地址".to_string();
                 }
@@ -2414,7 +2403,10 @@ impl AppState {
                 if re.is_match(&val)
                     && let Ok(port) = val.parse::<u16>()
                 {
-                    self.net_cfg.port = port;
+                    if self.net_cfg.port != port {
+                        self.net_cfg.port = port;
+                        conn_changed = true;
+                    }
                 } else {
                     self.last_notice = "端口应为 1..65535".to_string();
                 }
@@ -2427,9 +2419,15 @@ impl AppState {
                 if !re.is_match(&val) {
                     self.last_notice = "本地端口应为 0..65535".to_string();
                 } else if val.is_empty() || val == "0" {
-                    self.net_cfg.local_port = 0;
+                    if self.net_cfg.local_port != 0 {
+                        self.net_cfg.local_port = 0;
+                        conn_changed = true;
+                    }
                 } else if let Ok(port) = val.parse::<u16>() {
-                    self.net_cfg.local_port = port;
+                    if self.net_cfg.local_port != port {
+                        self.net_cfg.local_port = port;
+                        conn_changed = true;
+                    }
                 }
             }
             SettingItem::NetMulticast => {
@@ -2442,23 +2440,37 @@ impl AppState {
                 if !re.is_match(&val) {
                     self.last_notice = "请输入有效组播IP(224.0.0.0~239.255.255.255)".to_string();
                 } else if val.is_empty() {
-                    self.net_cfg.multicast_addr.clear();
-                } else {
+                    if !self.net_cfg.multicast_addr.is_empty() {
+                        self.net_cfg.multicast_addr.clear();
+                        conn_changed = true;
+                    }
+                } else if self.net_cfg.multicast_addr != val {
                     self.net_cfg.multicast_addr = val;
+                    conn_changed = true;
                 }
             }
             SettingItem::SshUser => {
-                self.net_cfg.ssh_user = if val.is_empty() {
+                let next_user = if val.is_empty() {
                     "root".to_string()
                 } else {
                     val
                 };
+                if self.net_cfg.ssh_user != next_user {
+                    self.net_cfg.ssh_user = next_user;
+                    conn_changed = true;
+                }
             }
             SettingItem::SshPassword => {
-                self.net_cfg.ssh_password = val;
+                if self.net_cfg.ssh_password != val {
+                    self.net_cfg.ssh_password = val;
+                    conn_changed = true;
+                }
             }
             SettingItem::SshKeyPath => {
-                self.net_cfg.ssh_key_path = val;
+                if self.net_cfg.ssh_key_path != val {
+                    self.net_cfg.ssh_key_path = val;
+                    conn_changed = true;
+                }
             }
             SettingItem::RepeatSend => {
                 let re = RE_REPEAT
@@ -2518,6 +2530,9 @@ impl AppState {
                 }
             }
             _ => {}
+        }
+        if conn_changed && (self.is_current_mode_connected() || self.is_connecting()) {
+            self.reconnect_if_active();
         }
         self.edit_buf.clear();
         self.edit_cursor = 0;
@@ -2700,8 +2715,7 @@ impl AppState {
                     self.activate_setting(self.selected_item);
                 }
                 KeyCode::Char('e') => {
-                    let can_edit_conn = !self.is_current_mode_connected()
-                        && matches!(
+                    let can_edit_conn = matches!(
                             self.selected_item,
                             SettingItem::BaudRate
                                 | SettingItem::NetHost
@@ -3353,16 +3367,6 @@ impl AppState {
                 self.pre_input_clear();
             }
             PreInputAction::ClearRx => self.clear_screen(),
-            PreInputAction::ClearStats => {
-                self.rx_bytes = 0;
-                self.tx_bytes = 0;
-                self.rx_rate_bps = 0;
-                self.tx_rate_bps = 0;
-                self.last_rate_rx = 0;
-                self.last_rate_tx = 0;
-                self.last_rate_tick = Instant::now();
-                self.title_dirty = true;
-            }
             PreInputAction::ToggleStatsMode => {
                 self.show_transfer_rate = !self.show_transfer_rate;
             }

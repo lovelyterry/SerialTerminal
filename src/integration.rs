@@ -428,6 +428,30 @@ pub fn apply_vscode_json(src: &str, exe_path: &str, install: bool) -> Result<(St
     }
 }
 
+pub fn is_integrated(target: IntegrationTarget) -> bool {
+    match target {
+        IntegrationTarget::WindowsTerminal => {
+            if !cfg!(windows) {
+                return false;
+            }
+            windows_terminal_paths().into_iter().any(|p| {
+                p.exists()
+                    && std::fs::read_to_string(&p)
+                        .ok()
+                        .and_then(|raw| apply_windows_terminal_json(&raw, "", false).ok())
+                        .is_some_and(|(_, found)| found)
+            })
+        }
+        IntegrationTarget::VsCode => vscode_settings_paths().into_iter().any(|p| {
+            p.exists()
+                && std::fs::read_to_string(&p)
+                    .ok()
+                    .and_then(|raw| apply_vscode_json(&raw, "", false).ok())
+                    .is_some_and(|(_, found)| found)
+        }),
+    }
+}
+
 pub fn integrate(target: IntegrationTarget, install: bool) -> Result<String, String> {
     let exe_path = current_exe_path()?;
     match target {
