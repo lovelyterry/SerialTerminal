@@ -3,7 +3,7 @@
 <h1>Serial Terminal</h1>
 
 <h3>Cross-Platform Serial &amp; Network Terminal Assistant</h3>
-<p><strong>集串口调试、SSH / Telnet / WebSocket / TCP / UDP 网络连接与 X/Y/ZMODEM 文件传输于一体的跨平台终端工具</strong></p>
+<p><strong>集串口登录 TTY、SSH / Telnet / WebSocket / TCP / UDP 网络连接与 X/Y/ZMODEM 文件传输于一体的跨平台终端工具</strong></p>
 
 <p>
   <a href="https://github.com/lovelyterry/SerialTerminal/releases"><img src="https://img.shields.io/github/v/release/lovelyterry/SerialTerminal?style=flat-square&label=Version&color=2563eb" alt="Version"></a>
@@ -57,7 +57,7 @@
 
 | 功能 · Feature | 说明 · Description |
 | :--- | :--- |
-| **🔌 串口调试 · Serial** | 自动识别串口，支持自定义波特率、流控与断线重连 · Auto-detect ports, custom baud &amp; reconnect |
+| **🔌 串口登录 TTY · Serial TTY** | 自动识别串口，支持自定义波特率、流控与断线重连 · Auto-detect ports, custom baud &amp; reconnect |
 | **🌐 网络调试 · Network** | 支持 SSH / Telnet / WS / TCP / UDP · Supports SSH, Telnet, WS/WSS, TCP &amp; UDP |
 | **📁 文件传输 · File Transfer** | 系统文件框选文件收发，顶部实时进度条 · Native file dialog for X/Y/ZMODEM &amp; progress bar |
 | **🔍 搜索与过滤 · Search** | 支持高亮、正则 `.*`、大小写 `Aa` 与过滤模式 · Highlight, regex `.*`, case &amp; filter mode |
