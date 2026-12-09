@@ -52,88 +52,48 @@
 
 <p align="center">单文件免安装，支持在 <b>Windows Terminal</b>、<b>VS Code</b> 及 <b>Linux / macOS</b> 终端中运行。</p>
 
-<table width="100%">
-  <thead>
-    <tr>
-      <th width="30%" align="left">功能</th>
-      <th width="70%" align="left">说明</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr><td><b>🔌 串口登录 TTY</b></td><td>自动识别串口，支持自定义波特率、流控与断线重连</td></tr>
-    <tr><td><b>🌐 网络终端</b></td><td>支持 SSH / Telnet / WS / TCP / UDP</td></tr>
-    <tr><td><b>📁 文件传输</b></td><td>系统文件框选文件收发，顶部实时进度条</td></tr>
-    <tr><td><b>🔍 搜索与过滤</b></td><td>支持高亮、正则 <code>.*</code>、大小写 <code>Aa</code> 与过滤模式</td></tr>
-    <tr><td><b>🧩 终端集成</b></td><td>「设置」内一键添加或移除 Windows Terminal / VS Code</td></tr>
-    <tr><td><b>🎨 编码与辅助</b></td><td>支持 UTF-8 / GBK、时间戳、日志保存与循环发送</td></tr>
-  </tbody>
-</table>
+- **🔌 串口登录 TTY**：自动识别串口，支持自定义波特率、流控与断线重连
+- **🌐 网络终端**：支持 SSH / Telnet / WS / TCP / UDP
+- **📁 文件传输**：系统文件框选文件收发，顶部实时进度条
+- **🔍 搜索与过滤**：支持高亮、正则 `.*`、大小写 `Aa` 与过滤模式
+- **🧩 终端集成**：一键集成到 Windows Terminal / VS Code
+- **🎨 编码与辅助**：支持 UTF-8 / GBK、时间戳、日志保存与循环发送
 
 ---
 
 <a id="usage"></a>
 <h2 align="center">📖 使用说明</h2>
 
-<table width="100%">
-  <thead>
-    <tr>
-      <th width="30%" align="left">方式</th>
-      <th width="70%" align="left">操作流程</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr><td><b>🔌 连接串口</b></td><td><code>端口</code> → <code>串口</code> → 选择串口号与波特率 → <code>连接</code></td></tr>
-    <tr><td><b>🌐 连接网络</b></td><td><code>端口</code> → <code>网络</code> → 选择协议并填写主机端口 → <code>连接</code></td></tr>
-  </tbody>
-</table>
+- **🔌 连接串口**：`端口` → `串口` → 选择串口号与波特率 → `连接`
+- **🌐 连接网络**：`端口` → `网络` → 选择协议并填写主机端口 → `连接`
 
 ---
 
 <a id="settings"></a>
 <h2 align="center">⚙️ 常用设置</h2>
 
-<table width="100%">
-  <thead>
-    <tr>
-      <th width="30%" align="left">选项</th>
-      <th width="70%" align="left">说明</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr><td><b>字符编码</b></td><td>切换 <code>UTF-8</code> / <code>GBK</code> 等编码</td></tr>
-    <tr><td><b>发送新行</b></td><td>切换发送附加换行符</td></tr>
-    <tr><td><b>显示时间</b></td><td>在收到的数据前加上时间戳</td></tr>
-    <tr><td><b>本地回显</b></td><td>在屏幕上显示本地敲入的字符</td></tr>
-    <tr><td><b>自动重连</b></td><td>串口重插或网络断开后自动重连</td></tr>
-    <tr><td><b>显示输入框</b></td><td>隐藏或显示底部输入区</td></tr>
-    <tr><td><b>保存到文件</b></td><td>选择文件持续记录收发内容</td></tr>
-    <tr><td><b>循环发送</b></td><td>按毫秒间隔定时重复发送</td></tr>
-    <tr><td><b>历史行数</b></td><td>设置终端可回看历史行数</td></tr>
-    <tr><td><b>文件传输</b></td><td>选择 ZMODEM / YMODEM / XMODEM 收发</td></tr>
-    <tr><td><b>Windows Terminal</b></td><td>集成到 Windows Terminal 或卸载</td></tr>
-    <tr><td><b>VS Code</b></td><td>集成到 VS Code 或卸载</td></tr>
-    <tr><td><b>界面语言</b></td><td>自动识别系统语言或手动切换</td></tr>
-    <tr><td><b>检查更新</b></td><td>检查新版本并自动下载替换</td></tr>
-  </tbody>
-</table>
+- **字符编码**：切换 `UTF-8` / `GBK` 等编码
+- **发送新行**：切换发送附加换行符
+- **显示时间**：在收到的数据前加上时间戳
+- **本地回显**：在屏幕上显示本地敲入的字符
+- **自动重连**：串口重插或网络断开后自动重连
+- **显示输入框**：隐藏或显示底部输入区
+- **保存到文件**：选择文件持续记录收发内容
+- **循环发送**：按毫秒间隔定时重复发送
+- **历史行数**：设置终端可回看历史行数
+- **文件传输**：选择 ZMODEM / YMODEM / XMODEM 收发
+- **Windows Terminal**：集成到 Windows Terminal 或卸载
+- **VS Code**：集成到 VS Code 或卸载
+- **界面语言**：自动识别系统语言或手动切换
+- **检查更新**：检查新版本并自动下载替换
 
 ---
 
 <a id="shortcuts"></a>
 <h2 align="center">🖱️ 鼠标操作</h2>
 
-<table width="100%">
-  <thead>
-    <tr>
-      <th width="30%" align="left">操作</th>
-      <th width="70%" align="left">说明</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr><td><b>点击 <code>收: ... 发: ...</code></b></td><td>切换累计字节数与实时速率</td></tr>
-    <tr><td><b>点击中间终端区</b></td><td>自动收起顶部面板并切入直接输入</td></tr>
-    <tr><td><b>左键拖选 / 双击 / 三击</b></td><td>自动复制 / 选词 / 选行</td></tr>
-    <tr><td><b>鼠标右键</b></td><td>粘贴（有选中内容时先复制）</td></tr>
-    <tr><td><b>拖动输入框上边框</b></td><td>调整底部输入框高度</td></tr>
-  </tbody>
-</table>
+- **点击 `收: ... 发: ...`**：切换累计字节数与实时速率
+- **点击中间终端区**：自动收起顶部面板并切入直接输入
+- **左键拖选 / 双击 / 三击**：自动复制 / 选词 / 选行
+- **鼠标右键**：粘贴（有选中内容时先复制）
+- **拖动输入框上边框**：调整底部输入框高度
