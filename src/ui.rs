@@ -539,6 +539,7 @@ pub enum PreInputAction {
     SearchFilter,
     SearchPrev,
     SearchNext,
+    CancelTransfer,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1994,6 +1995,86 @@ pub fn render_screen(screen_area: Rect, app: &AppState, hitmap: &mut HitMap) -> 
             apply_press(top_left),
             apply_press(top_right),
         );
+
+        if top_bar_h >= 2 {
+            let xfer_rect = Rect::new(screen_area.x, screen_area.y + 1, screen_area.width, 1);
+            Paragraph::new(Line::from(Span::styled(
+                " ".repeat(xfer_rect.width as usize),
+                Style::default().bg(pal.box_bg),
+            )))
+            .render(xfer_rect, &mut full_buf);
+
+            let xfer_inner = if xfer_rect.width > 2 {
+                Rect::new(xfer_rect.x + 1, xfer_rect.y, xfer_rect.width - 2, 1)
+            } else {
+                xfer_rect
+            };
+            let (status_txt, prog_opt) = if let Some(zm) = &app.zmodem {
+                (zm.status_text(), zm.progress_bytes())
+            } else if let Some(xy) = &app.xymodem {
+                (xy.status_text(), xy.progress_bytes())
+            } else {
+                (String::new(), None)
+            };
+
+            let cancel_label = format!(" {} ", l.t(Tr::Cancel));
+            let cancel_w = unicode_width::UnicodeWidthStr::width(cancel_label.as_str()) as u16;
+            let pct_str = match prog_opt {
+                Some((done, total)) if total > 0 => {
+                    let pct = (done.saturating_mul(100) / total).min(100);
+                    format!(" {pct:>3}%")
+                }
+                _ => String::new(),
+            };
+            let left_label = format!(" {spin_ch} {status_txt} ");
+            let left_w = unicode_width::UnicodeWidthStr::width(left_label.as_str()) as u16;
+            let pct_w = pct_str.len() as u16;
+            let fixed_w = left_w + pct_w + cancel_w + 3; // spaces + brackets
+            let bar_w = xfer_inner.width.saturating_sub(fixed_w).clamp(6, 36);
+
+            let bar_str = if let Some((done, total)) = prog_opt {
+                let filled = ((done.saturating_mul(bar_w as u64)) / total.max(1)).min(bar_w as u64) as usize;
+                let empty = (bar_w as usize).saturating_sub(filled);
+                format!("[{}{}]", "█".repeat(filled), "░".repeat(empty))
+            } else {
+                let pos = app.spinner_idx % (bar_w as usize).max(1);
+                let mut s = String::with_capacity(bar_w as usize + 2);
+                s.push('[');
+                for i in 0..(bar_w as usize) {
+                    if i == pos || (i + 1) % (bar_w as usize).max(1) == pos {
+                        s.push('▓');
+                    } else {
+                        s.push('░');
+                    }
+                }
+                s.push(']');
+                s
+            };
+
+            let xfer_left: Vec<BarItem> = vec![
+                (None, left_label, pal.accent, pal.box_bg, false),
+                (None, format!("{bar_str}{pct_str}"), Color::LightGreen, pal.box_bg, false),
+            ];
+            let xfer_right: Vec<BarItem> = vec![(
+                Some(PreInputAction::CancelTransfer),
+                cancel_label,
+                pal.danger_fg,
+                pal.btn_bg,
+                false,
+            )];
+            render_border_bar(
+                xfer_inner,
+                &mut full_buf,
+                hitmap,
+                BarStyle {
+                    sep_ch: " ",
+                    border: border_style,
+                    min_right_keep: 1,
+                },
+                xfer_left,
+                apply_press(xfer_right),
+            );
+        }
     }
 
     // Bottom bordered resizable input box + bottom bar

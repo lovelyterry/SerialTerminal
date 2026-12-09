@@ -19,7 +19,7 @@
   <a href="#english"><img src="https://img.shields.io/badge/Language-English-24292f?style=flat-square" alt="English"></a>
 </p>
 
-[功能特性](#功能特性) · [安装与集成](#一安装与集成) · [从源码构建](#二从源码构建) · [使用说明](#三使用说明) · [鼠标与快捷键](#四鼠标与快捷键)
+[功能特性](#功能特性) · [安装与集成](#一安装与集成) · [使用说明](#二使用说明) · [鼠标与快捷键](#三鼠标与快捷键)
 
 </div>
 
@@ -72,9 +72,6 @@ C:\serial-terminal.exe
 
 4. 保存后，在新建标签页下拉菜单中即可选择 **串口与网络助手**。
 
-> [!TIP]
-> 字体建议选择 `Cascadia Mono` 或 `Consolas`，边框和字符对齐效果较好。
-
 ---
 
 ### 3. 集成到 VS Code
@@ -94,23 +91,8 @@ C:\serial-terminal.exe
 
 ---
 
-<a id="二从源码构建"></a>
-<h2 align="center">🛠️ 二、从源码构建</h2>
-
-需要安装 Rust 工具链：
-
-```bash
-git clone https://github.com/lovelyterry/SerialTerminal.git
-cd SerialTerminal
-cargo build --release
-```
-
-编译产物位于 `target/release/serial-terminal`（Windows 下为 `target\release\serial-terminal.exe`）。
-
----
-
-<a id="三使用说明"></a>
-<h2 align="center">📖 三、使用说明</h2>
+<a id="二使用说明"></a>
+<h2 align="center">📖 二、使用说明</h2>
 
 ### 1. 连接串口
 1. 点击 **`端口`**，**连接方式** 选 **串口**。
@@ -128,12 +110,11 @@ cargo build --release
 ### 3. 搜索与过滤
 1. 点击右下角 **`搜索`**，底部输入框内容会实时作为搜索词。
 2. 左侧展开控制项：**`↑` / `↓`**（上下一条）、**`.*`**（正则）、**`Aa`**（区分大小写）、**`过滤`**（只显示匹配行）。
-3. 再次点击 **`搜索`** 或按 `Esc` 关闭。
+3. 再次点击 **`搜索`** 关闭。
 
 ### 4. 文件传输
 1. 连接后打开 **`设置`** → **`文件传输`**。
 2. 选择 ZMODEM / YMODEM / XMODEM 对应的发送或接收，在弹出的文件框中选好文件后自动开始传输，顶部状态栏显示进度。
-3. 传输中按 `Esc` 可取消。
 
 ### 5. 常用设置（「设置」面板）
 
@@ -157,8 +138,8 @@ cargo build --release
 
 ---
 
-<a id="四鼠标与快捷键"></a>
-<h2 align="center">⌨️ 四、鼠标与快捷键</h2>
+<a id="三鼠标与快捷键"></a>
+<h2 align="center">⌨️ 三、鼠标与快捷键</h2>
 
 <div align="center">
 
@@ -171,7 +152,6 @@ cargo build --release
 | **拖动输入框上边框** | 调整输入框高度 |
 | **`Enter` / `Ctrl + Enter`** | 输入框内换行 / 发送当前内容 |
 | **`↑` / `↓`** | 翻阅历史发送记录 |
-| **`Alt + S` / `F3` / `Esc`** | 开启搜索 / 下一条匹配 / 退出搜索、隐藏输入框或收起设置面板 |
 
 </div>
 
@@ -231,8 +211,8 @@ cargo build --release
 
 - **Serial**: Click **Port** → choose **Serial** → select port and baud rate (press `e` on the baud rate row to enter a custom value) → click **Connect**.
 - **Network**: Click **Port** → choose **Network** → select **SSH / Telnet / WS/WSS / TCP / UDP** → fill in host/port (and role or key file if needed) → click **Connect**.
-- **File Transfer**: Open **Settings** → **File Transfer** → pick ZMODEM / YMODEM / XMODEM send or receive (press `Esc` to cancel).
-- **Search**: Click **Search** at the bottom right (or press `Alt + S`), toggle `.*` (regex), `Aa` (case-sensitive), or **Filter** mode; press `Esc` to close.
+- **File Transfer**: Open **Settings** → **File Transfer** → pick ZMODEM / YMODEM / XMODEM send or receive.
+- **Search**: Click **Search** at the bottom right, toggle `.*` (regex), `Aa` (case-sensitive), or **Filter** mode; click **Search** again to close.
 
 ### Mouse & Shortcuts
 
@@ -247,12 +227,5 @@ cargo build --release
 | **Drag input top border** | Resize input box height |
 | **`Enter` / `Ctrl + Enter`** | New line / Send input |
 | **`↑` / `↓`** | Browse send history |
-| **`Alt + S` / `F3` / `Esc`** | Open search / Next match / Close search, hide input box, or collapse panel |
 
-</div>
-
----
-
-<div align="center">
-  <sub>Made with ❤️ in Rust · <a href="https://github.com/lovelyterry/SerialTerminal/releases">Releases</a> · <a href="https://github.com/lovelyterry/SerialTerminal/actions">Actions</a></sub>
 </div>

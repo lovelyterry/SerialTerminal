@@ -195,6 +195,20 @@ impl XyModemSession {
         send_wire(vec![CAN, CAN, CAN, CAN, CAN]);
     }
 
+    pub fn progress_bytes(&self) -> Option<(u64, u64)> {
+        match &self.inner {
+            XyInner::Send { offset, total, .. } if *total > 0 => {
+                Some(((*offset).min(*total) as u64, *total as u64))
+            }
+            XyInner::Recv {
+                received,
+                expected_size: Some(total),
+                ..
+            } if *total > 0 => Some((*received as u64, *total as u64)),
+            _ => None,
+        }
+    }
+
     pub fn status_text(&self) -> String {
         match &self.inner {
             XyInner::Send {
@@ -740,6 +754,20 @@ impl ZmodemSession {
                     sender.wire_written(len);
                 }
             }
+        }
+    }
+
+    pub fn progress_bytes(&self) -> Option<(u64, u64)> {
+        match &self.inner {
+            Inner::Recv {
+                state: RecvState::Receiving { received, total, .. },
+                ..
+            } if *total > 0 => Some((*received, *total)),
+            Inner::Send {
+                state: SendState::Sending { sent, total, .. },
+                ..
+            } if *total > 0 => Some((*sent, *total)),
+            _ => None,
         }
     }
 

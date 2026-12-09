@@ -660,6 +660,14 @@ impl AppState {
             if self.search_open {
                 self.recompute_search();
             }
+        } else if idx > 0 {
+            self.pre_input_kill_buf = self.pre_input_buf.drain((idx - 1)..idx).collect();
+            self.pre_input_cursor = idx - 1;
+            self.pre_history_idx = None;
+            self.input_follow_bottom = true;
+            if self.search_open {
+                self.recompute_search();
+            }
         }
     }
 
@@ -1028,6 +1036,32 @@ impl AppState {
         }
     }
 
+    fn cancel_transfer(&mut self) {
+        if let Some(mut zm) = self.zmodem.take() {
+            let mut to_send = Vec::new();
+            zm.abort(|b| to_send.push(b));
+            for pkt in to_send {
+                if let Some(t) = &self.transport {
+                    let _ = t.send(pkt);
+                }
+            }
+            self.last_notice = "ZMODEM 传输已取消".to_string();
+            self.feed_terminal("\r\n[ZMODEM 传输已取消]\r\n".as_bytes());
+        }
+        if let Some(mut xy) = self.xymodem.take() {
+            let mut to_send = Vec::new();
+            xy.abort(|b| to_send.push(b));
+            for pkt in to_send {
+                if let Some(t) = &self.transport {
+                    let _ = t.send(pkt);
+                }
+            }
+            self.last_notice = "文件传输已取消".to_string();
+            self.feed_terminal("\r\n[文件传输已取消]\r\n".as_bytes());
+        }
+        self.title_dirty = true;
+    }
+
     fn pump_zmodem(&mut self, incoming: &[u8]) -> (Vec<u8>, bool) {
         let Some(mut zm) = self.zmodem.take() else {
             return (incoming.to_vec(), false);
@@ -1161,7 +1195,7 @@ impl AppState {
         match ZmodemSession::new_receive_to(save_path) {
             Ok(zm) => {
                 self.feed_terminal(
-                    "\r\n[ZMODEM] 等待对端发送文件，按 Ctrl+C / Esc 取消...\r\n".as_bytes(),
+                    "\r\n[ZMODEM] 等待对端发送文件，按 Ctrl+C 取消...\r\n".as_bytes(),
                 );
                 self.zmodem = Some(zm);
                 self.pump_zmodem(&[]);
@@ -1187,7 +1221,7 @@ impl AppState {
         match XyModemSession::new_send(proto, path) {
             Ok(xy) => {
                 self.feed_terminal(
-                    format!("\r\n[{}] 等待对端就绪，按 Ctrl+C / Esc 取消...\r\n", proto.label())
+                    format!("\r\n[{}] 等待对端就绪，按 Ctrl+C 取消...\r\n", proto.label())
                         .as_bytes(),
                 );
                 self.xymodem = Some(xy);
@@ -1215,7 +1249,7 @@ impl AppState {
         match XyModemSession::new_receive(proto, save_path) {
             Ok(xy) => {
                 self.feed_terminal(
-                    format!("\r\n[{}] 等待发送端开始，按 Ctrl+C / Esc 取消...\r\n", proto.label())
+                    format!("\r\n[{}] 等待发送端开始，按 Ctrl+C 取消...\r\n", proto.label())
                         .as_bytes(),
                 );
                 self.xymodem = Some(xy);
@@ -2489,32 +2523,9 @@ impl AppState {
         }
 
         if self.zmodem.is_some() || self.xymodem.is_some() {
-            if key.code == KeyCode::Esc
-                || (key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL))
+            if key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL)
             {
-                if let Some(mut zm) = self.zmodem.take() {
-                    let mut to_send = Vec::new();
-                    zm.abort(|b| to_send.push(b));
-                    for pkt in to_send {
-                        if let Some(t) = &self.transport {
-                            let _ = t.send(pkt);
-                        }
-                    }
-                    self.last_notice = "ZMODEM 传输已取消".to_string();
-                    self.feed_terminal("\r\n[ZMODEM 传输已取消]\r\n".as_bytes());
-                }
-                if let Some(mut xy) = self.xymodem.take() {
-                    let mut to_send = Vec::new();
-                    xy.abort(|b| to_send.push(b));
-                    for pkt in to_send {
-                        if let Some(t) = &self.transport {
-                            let _ = t.send(pkt);
-                        }
-                    }
-                    self.last_notice = "文件传输已取消".to_string();
-                    self.feed_terminal("\r\n[文件传输已取消]\r\n".as_bytes());
-                }
-                self.title_dirty = true;
+                self.cancel_transfer();
             }
             return;
         }
@@ -2671,15 +2682,6 @@ impl AppState {
                 return;
             }
 
-            if key.code == KeyCode::Esc {
-                self.dropdown = None;
-                self.in_settings = false;
-                if self.is_collapsed() {
-                    self.panel_collapsed = true;
-                    self.focus_terminal = true;
-                }
-                return;
-            }
             match key.code {
                 KeyCode::Up | KeyCode::BackTab => self.move_selection(-1, visible_rows),
                 KeyCode::Down | KeyCode::Tab => self.move_selection(1, visible_rows),
@@ -2750,26 +2752,6 @@ impl AppState {
             && (!self.in_settings || self.focus_input_in_split)
         {
             match key.code {
-                KeyCode::Esc => {
-                    if self.search_open {
-                        self.search_open = false;
-                        self.clear_search_results();
-                    } else {
-                        self.show_input_box = false;
-                        self.pre_history_idx = None;
-                        self.focus_input_in_split = false;
-                        if self.is_collapsed() {
-                            self.panel_collapsed = true;
-                            self.focus_terminal = true;
-                        }
-                    }
-                }
-                KeyCode::F(3) if key.modifiers.contains(KeyModifiers::SHIFT) && self.search_open => {
-                    self.step_search(-1);
-                }
-                KeyCode::F(3) if self.search_open => {
-                    self.step_search(1);
-                }
                 KeyCode::Up
                 | KeyCode::Char('p')
                     if key.code == KeyCode::Up || key.modifiers.contains(KeyModifiers::CONTROL) =>
@@ -2978,18 +2960,6 @@ impl AppState {
                         && c.eq_ignore_ascii_case(&'c') =>
                 {
                     self.copy_pre_input_selection();
-                }
-                KeyCode::Char(c)
-                    if key.modifiers.contains(KeyModifiers::ALT)
-                        && c.eq_ignore_ascii_case(&'s') =>
-                {
-                    if self.search_open {
-                        self.search_open = false;
-                        self.clear_search_results();
-                    } else {
-                        self.search_open = true;
-                        self.recompute_search();
-                    }
                 }
                 KeyCode::Char(c)
                     if key.modifiers.contains(KeyModifiers::ALT)
@@ -3212,7 +3182,11 @@ impl AppState {
     }
 
     pub fn top_bar_height(&self, total_h: u16) -> u16 {
-        1u16.min(total_h)
+        if (self.zmodem.is_some() || self.xymodem.is_some()) && total_h >= 4 {
+            2
+        } else {
+            1u16.min(total_h)
+        }
     }
 
     pub fn top_settings_height(&self, total_h: u16) -> u16 {
@@ -3409,6 +3383,7 @@ impl AppState {
             }
             PreInputAction::SearchPrev => self.step_search(-1),
             PreInputAction::SearchNext => self.step_search(1),
+            PreInputAction::CancelTransfer => self.cancel_transfer(),
             PreInputAction::Quit => self.should_quit = true,
         }
     }
