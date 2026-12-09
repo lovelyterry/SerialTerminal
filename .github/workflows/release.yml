@@ -66,7 +66,14 @@ jobs:
           key: nightly-${{ matrix.target }}
 
       - name: Build
-        run: cargo build --release --locked --target ${{ matrix.target }} -Z unstable-options -Z build-std=std,panic_abort --config 'profile.release.panic="immediate-abort"'
+        shell: bash
+        run: |
+          if [ "${{ matrix.target }}" = "x86_64-pc-windows-msvc" ]; then
+            export RUSTFLAGS="-C target-feature=+crt-static -Zunstable-options -Cpanic=immediate-abort"
+          else
+            export RUSTFLAGS="-Zunstable-options -Cpanic=immediate-abort"
+          fi
+          cargo build --release --locked --target ${{ matrix.target }} -Z build-std=std,panic_abort
 
       - name: Stage Binary (Windows)
         if: runner.os == 'Windows'
