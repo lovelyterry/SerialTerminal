@@ -102,6 +102,8 @@
 <a id="settings"></a>
 <h2 align="center">⚙️ 常用设置 · Settings</h2>
 
+<div align="center">
+
 | 选项<br><sub>Setting</sub> | 说明<br><sub>Description</sub> |
 | :--- | :--- |
 | **字符编码**<br><sub>Charset</sub> | 切换 `UTF-8`、`GBK` 等编码<br><sub>Switch encoding</sub> |
@@ -117,10 +119,14 @@
 | **终端集成**<br><sub>Integration</sub> | 添加到 Windows Terminal / VS Code 或移除<br><sub>Add/remove terminal profiles</sub> |
 | **界面语言**<br><sub>Language</sub> | 自动识别系统语言或手动切换<br><sub>Auto-detect or manually switch UI language</sub> |
 
+</div>
+
 ---
 
 <a id="shortcuts"></a>
 <h2 align="center">🖱️ 鼠标操作 · Mouse Controls</h2>
+
+<div align="center">
 
 | 操作<br><sub>Action</sub> | 说明<br><sub>Description</sub> |
 | :--- | :--- |
@@ -129,3 +135,5 @@
 | **左键拖选 / 双击 / 三击**<br><sub>Drag / Double / Triple Click</sub> | 松开自动复制 / 选词 / 选行<br><sub>Auto-copy / select word / select line</sub> |
 | **鼠标右键**<br><sub>Right Click</sub> | 粘贴<br><sub>Paste</sub> |
 | **拖动输入框上边框**<br><sub>Drag Border</sub> | 调整输入框高度<br><sub>Resize bottom input box height</sub> |
+
+</div>
