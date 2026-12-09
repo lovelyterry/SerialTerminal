@@ -1,0 +1,38 @@
+[package]
+name = "serial-terminal"
+version = "1.0.0"
+edition = "2024"
+description = "TUI Serial & Net Assistant"
+
+[[bin]]
+name = "serial-terminal"
+path = "src/main.rs"
+
+[dependencies]
+arboard = "3"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+crossterm = "0.29"
+encoding_rs = "0.8"
+ratatui = { version = "0.30.2", features = ["crossterm_0_29"] }
+regex = "1"
+rfd = "0.15"
+russh = { version = "0.66", default-features = false, features = ["ring", "flate2", "cipher-aes-cbc", "cipher-aes-ctr", "cipher-aes-gcm", "kex-dh", "kex-ecdh", "key-ecdsa", "key-rsa", "key-encryption", "hash-sha1"] }
+serde = { version = "1", features = ["derive"] }
+serialport = "4.10"
+tokio = { version = "1", features = ["rt", "net", "sync", "time", "io-util"] }
+toml = "0.8"
+tungstenite = { version = "0.30", features = ["native-tls"] }
+unicode-width = "0.2"
+vt100 = "0.18"
+zmodem2 = "0.7"
+
+[target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6"
+winreg = "0.56"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
