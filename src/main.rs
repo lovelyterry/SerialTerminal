@@ -3,6 +3,7 @@ mod config;
 mod dialog;
 mod forward;
 mod i18n;
+mod integration;
 mod network;
 mod presets;
 mod serial;
@@ -1298,30 +1299,6 @@ impl AppState {
         !self.in_settings && !self.show_input_box
     }
 
-    fn window_title(&self) -> String {
-        let target = if self.connected_is_network().unwrap_or(self.is_network) {
-            self.net_cfg.summary()
-        } else {
-            self.serial_cfg.summary()
-        };
-        let state = if self.is_connected() {
-            "● 已连接"
-        } else if self.is_connecting() {
-            "● 连接中"
-        } else {
-            "○ 未连接"
-        };
-        let notice = if self.last_notice.is_empty() {
-            String::new()
-        } else {
-            format!(" | {}", self.last_notice)
-        };
-        format!(
-            "Serial Terminal - {state} {target}{notice} | RX:{}B TX:{}B [Ctrl+Q:退出]",
-            self.rx_bytes, self.tx_bytes
-        )
-    }
-
     fn toggle_connection(&mut self) {
         if self.is_current_mode_connected() {
             self.transport = None;
@@ -1850,6 +1827,16 @@ impl AppState {
             .into_iter()
             .map(String::from)
             .collect(),
+            SettingItem::TerminalIntegration => {
+                let mut opts = Vec::new();
+                if cfg!(windows) {
+                    opts.push(l.t(Tr::IntegrateAddWt).to_string());
+                    opts.push(l.t(Tr::IntegrateRemoveWt).to_string());
+                }
+                opts.push(l.t(Tr::IntegrateAddVscode).to_string());
+                opts.push(l.t(Tr::IntegrateRemoveVscode).to_string());
+                opts
+            }
             SettingItem::Language => LanguageMode::ALL
                 .iter()
                 .map(|m| m.label(l).to_string())
@@ -1917,7 +1904,7 @@ impl AppState {
                 .iter()
                 .position(|&n| n == self.serial_cfg.newline)
                 .unwrap_or(0),
-            SettingItem::FileTransfer => 0,
+            SettingItem::FileTransfer | SettingItem::TerminalIntegration => 0,
             SettingItem::Language => LanguageMode::ALL
                 .iter()
                 .position(|&m| m == self.language_mode)
@@ -2084,6 +2071,27 @@ impl AppState {
                     if let Some(k) = kind {
                         self.pending_dialog = Some((k, rx));
                         self.last_notice = l.t(Tr::SelectFilePrompt).to_string();
+                    }
+                }
+            }
+            SettingItem::TerminalIntegration => {
+                use crate::integration::{IntegrationTarget, integrate};
+                let res = if cfg!(windows) {
+                    match idx {
+                        0 => integrate(IntegrationTarget::WindowsTerminal, true),
+                        1 => integrate(IntegrationTarget::WindowsTerminal, false),
+                        2 => integrate(IntegrationTarget::VsCode, true),
+                        _ => integrate(IntegrationTarget::VsCode, false),
+                    }
+                } else {
+                    match idx {
+                        0 => integrate(IntegrationTarget::VsCode, true),
+                        _ => integrate(IntegrationTarget::VsCode, false),
+                    }
+                };
+                match res {
+                    Ok(msg) | Err(msg) => {
+                        self.last_notice = msg;
                     }
                 }
             }
@@ -2330,6 +2338,9 @@ impl AppState {
             }
             SettingItem::FileTransfer => {
                 self.open_dropdown(SettingItem::FileTransfer);
+            }
+            SettingItem::TerminalIntegration => {
+                self.open_dropdown(SettingItem::TerminalIntegration);
             }
             SettingItem::Language => {
                 self.open_dropdown(SettingItem::Language);
@@ -4020,20 +4031,6 @@ fn flush_box_buffer(
     stdout.flush()
 }
 
-fn sanitize_terminal_title(raw: &str) -> String {
-    const MAX_TITLE_CHARS: usize = 240;
-    raw.chars()
-        .filter(|&c| {
-            !c.is_control()
-                && !matches!(
-                    c,
-                    '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}'
-                )
-        })
-        .take(MAX_TITLE_CHARS)
-        .collect()
-}
-
 struct WinCsiUSeq {
     buf: Vec<KeyEvent>,
     started_at: Option<Instant>,
@@ -4274,13 +4271,7 @@ fn main() -> io::Result<()> {
             needs_redraw = true;
         }
 
-        if app.title_dirty {
-            let mut out = io::stdout();
-            let title = sanitize_terminal_title(&app.window_title());
-            let _ = write!(out, "\x1b]0;{title}\x07");
-            let _ = out.flush();
-            app.title_dirty = false;
-        }
+        app.title_dirty = false;
 
         let frame_ready = last_frame_at.is_none_or(|t| t.elapsed() >= MIN_FRAME_INTERVAL);
         if needs_redraw && frame_ready {

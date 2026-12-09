@@ -405,6 +405,7 @@ pub enum SettingItem {
     RepeatSend,
     ScrollbackLines,
     FileTransfer,
+    TerminalIntegration,
     Language,
     ConnectToggle,
 }
@@ -426,6 +427,7 @@ impl SettingItem {
                 | Self::Charset
                 | Self::Newline
                 | Self::FileTransfer
+                | Self::TerminalIntegration
                 | Self::Language
         )
     }
@@ -502,6 +504,7 @@ impl SettingItem {
                 Self::RepeatSend,
                 Self::ScrollbackLines,
                 Self::FileTransfer,
+                Self::TerminalIntegration,
                 Self::Language,
             ],
         }
@@ -1119,6 +1122,12 @@ pub fn build_setting_rows(app: &AppState) -> Vec<(SettingItem, &'static str, Str
             rows.push((
                 SettingItem::FileTransfer,
                 l.t(Tr::FileTransfer),
+                l.t(Tr::Select).to_string(),
+                active_palette().accent,
+            ));
+            rows.push((
+                SettingItem::TerminalIntegration,
+                l.t(Tr::TerminalIntegration),
                 l.t(Tr::Select).to_string(),
                 active_palette().accent,
             ));
