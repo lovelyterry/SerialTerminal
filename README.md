@@ -3,7 +3,7 @@
 <h1>Serial Terminal</h1>
 
 <h3>Cross-Platform Serial &amp; Network Terminal Assistant</h3>
-<p><strong>支持添加到 Windows Terminal 和 VS Code 标签页的跨平台串口与网络终端助手</strong></p>
+<p><strong>集串口调试、SSH / Telnet / WebSocket / TCP / UDP 网络连接与 X/Y/ZMODEM 文件传输于一体的跨平台终端工具</strong></p>
 
 <p>
   <a href="https://github.com/lovelyterry/SerialTerminal/releases"><img src="https://img.shields.io/github/v/release/lovelyterry/SerialTerminal?style=flat-square&label=Version&color=2563eb" alt="Version"></a>
