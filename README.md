@@ -27,7 +27,7 @@
   <a href="#features">功能介绍 Features</a> &nbsp;·&nbsp;
   <a href="#usage">使用说明 Usage</a> &nbsp;·&nbsp;
   <a href="#settings">常用设置 Settings</a> &nbsp;·&nbsp;
-  <a href="#shortcuts">快捷键 Shortcuts</a>
+  <a href="#shortcuts">鼠标操作 Mouse</a>
 </p>
 
 </div>
@@ -150,15 +150,15 @@
 ---
 
 <a id="shortcuts"></a>
-<h2 align="center">⌨️ 鼠标与快捷键<br><sub>Mouse &amp; Shortcuts</sub></h2>
+<h2 align="center">🖱️ 鼠标操作<br><sub>Mouse Controls</sub></h2>
 
 <div align="center">
 
 | 操作<br><sub>Action</sub> | 说明<br><sub>Description</sub> |
 | :--- | :--- |
-| **点击 `收: ... 发: ...` / `Rx / Tx`** | 切换累计字节数 / 实时速率<br><sub>Toggle total bytes / live rate</sub> |
+| **点击 `收: ... 发: ...`**<br><sub>Click `Rx / Tx`</sub> | 切换累计字节数 / 实时速率<br><sub>Toggle total bytes / live rate</sub> |
 | **点击中间终端区**<br><sub>Click Terminal</sub> | 自动收起顶部面板并切入直接输入<br><sub>Collapse panel &amp; focus terminal</sub> |
-| **左键拖选 / 双击 / 三击** | 松开自动复制 / 选词 / 选行<br><sub>Auto-copy / select word / select line</sub> |
+| **左键拖选 / 双击 / 三击**<br><sub>Drag / Double / Triple Click</sub> | 松开自动复制 / 选词 / 选行<br><sub>Auto-copy / select word / select line</sub> |
 | **鼠标右键**<br><sub>Right Click</sub> | 粘贴<br><sub>Paste</sub> |
 | **拖动输入框上边框**<br><sub>Drag Border</sub> | 调整输入框高度<br><sub>Resize bottom input box height</sub> |
 

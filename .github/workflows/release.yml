@@ -22,27 +22,27 @@ jobs:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             bin_name: serial-terminal.exe
-            archive: serial-terminal-windows-x86_64.zip
+            artifact: serial-terminal-windows-x86_64.exe
           - os: windows-latest
             target: aarch64-pc-windows-msvc
             bin_name: serial-terminal.exe
-            archive: serial-terminal-windows-arm64.zip
+            artifact: serial-terminal-windows-arm64.exe
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             bin_name: serial-terminal
-            archive: serial-terminal-linux-x86_64.tar.gz
+            artifact: serial-terminal-linux-x86_64
           - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
             bin_name: serial-terminal
-            archive: serial-terminal-linux-arm64.tar.gz
+            artifact: serial-terminal-linux-arm64
           - os: macos-latest
             target: aarch64-apple-darwin
             bin_name: serial-terminal
-            archive: serial-terminal-macos-arm64.tar.gz
+            artifact: serial-terminal-macos-arm64
           - os: macos-latest
             target: x86_64-apple-darwin
             bin_name: serial-terminal
-            archive: serial-terminal-macos-x86_64.tar.gz
+            artifact: serial-terminal-macos-x86_64
 
     steps:
       - name: Checkout
@@ -67,26 +67,25 @@ jobs:
       - name: Build
         run: cargo build --release --locked --target ${{ matrix.target }}
 
-      - name: Package (Windows)
+      - name: Stage Binary (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item "target/${{ matrix.target }}/release/${{ matrix.bin_name }}" "dist/${{ matrix.bin_name }}"
-          Compress-Archive -Path "dist/${{ matrix.bin_name }}" -DestinationPath "dist/${{ matrix.archive }}" -Force
+          Copy-Item "target/${{ matrix.target }}/release/${{ matrix.bin_name }}" "dist/${{ matrix.artifact }}"
 
-      - name: Package (Unix)
+      - name: Stage Binary (Unix)
         if: runner.os != 'Windows'
         run: |
           mkdir -p dist
-          cp "target/${{ matrix.target }}/release/${{ matrix.bin_name }}" "dist/${{ matrix.bin_name }}"
-          tar -czf "dist/${{ matrix.archive }}" -C dist "${{ matrix.bin_name }}"
+          cp "target/${{ matrix.target }}/release/${{ matrix.bin_name }}" "dist/${{ matrix.artifact }}"
+          chmod +x "dist/${{ matrix.artifact }}"
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.archive }}
-          path: dist/${{ matrix.archive }}
+          name: ${{ matrix.artifact }}
+          path: dist/${{ matrix.artifact }}
 
   release:
     name: Create Release
