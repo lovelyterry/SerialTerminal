@@ -3,6 +3,7 @@ name = "serial-terminal"
 version = "1.0.0"
 edition = "2024"
 description = "TUI Serial & Net Assistant"
+license = "MIT"
 
 [[bin]]
 name = "serial-terminal"
