@@ -87,20 +87,18 @@
 
 <div align="center">
 
-| 选项 · Setting | 说明 · Description |
-| :--- | :--- |
-| **字符编码 · Charset** | 切换 `UTF-8`、`GBK` 等编码 · Switch encoding (`UTF-8`, `GBK`, etc.) |
-| **发送新行 · Newline** | 切换发送附加换行符 · Line ending appended on send (`\r\n` / `\n` / `\r`) |
-| **显示时间 · Timestamp** | 在收到的数据前加上时间戳 · Prepend timestamps to received data |
-| **本地回显 · Local Echo** | 在屏幕上显示本地敲入的字符 · Echo typed characters locally |
-| **自动重连 · Auto Reconnect** | 串口重插或网络断开后自动重连 · Reconnect automatically on drop |
-| **显示输入框 · Input Box** | 隐藏或显示底部输入区 · Show or hide the bottom input area |
-| **保存到文件 · Save Log** | 选择文件持续记录收发内容 · Log session traffic to a file |
-| **循环发送 · Repeat Send** | 按毫秒间隔重复发送 · Timed repeat send in milliseconds |
-| **历史行数 · Scrollback** | 设置终端可回看历史行数 · Maximum scrollback lines (`0` for unlimited) |
-| **文件传输 · File Transfer** | 选择 ZMODEM / YMODEM / XMODEM 收发 · Send or receive via X/Y/ZMODEM |
-| **终端集成 · Integration** | 添加到 Windows Terminal / VS Code 或移除 · Add or remove terminal profiles |
-| **界面语言 · Language** | 自动识别系统语言或手动切换 · Auto-detect or manually switch UI language |
+<p><b>字符编码 · Charset</b> — 切换 <code>UTF-8</code> / <code>GBK</code> 等编码</p>
+<p><b>发送新行 · Newline</b> — 切换发送附加换行符</p>
+<p><b>显示时间 · Timestamp</b> — 在收到的数据前加上时间戳</p>
+<p><b>本地回显 · Local Echo</b> — 在屏幕上显示本地敲入的字符</p>
+<p><b>自动重连 · Auto Reconnect</b> — 串口重插或网络断开后自动重连</p>
+<p><b>显示输入框 · Input Box</b> — 隐藏或显示底部输入区</p>
+<p><b>保存到文件 · Save Log</b> — 选择文件持续记录收发内容</p>
+<p><b>循环发送 · Repeat Send</b> — 按毫秒间隔定时重复发送</p>
+<p><b>历史行数 · Scrollback</b> — 设置终端可回看历史行数</p>
+<p><b>文件传输 · File Transfer</b> — 选择 ZMODEM / YMODEM / XMODEM 收发</p>
+<p><b>终端集成 · Integration</b> — 添加或移除 Windows Terminal / VS Code</p>
+<p><b>界面语言 · Language</b> — 自动识别系统语言或手动切换</p>
 
 </div>
 
@@ -111,12 +109,10 @@
 
 <div align="center">
 
-| 操作 · Action | 说明 · Description |
-| :--- | :--- |
-| **点击 `收: ... 发: ...` · Click `Rx / Tx`** | 切换累计字节数与实时速率 · Toggle total bytes and live transfer rate |
-| **点击中间终端区 · Click Terminal** | 自动收起顶部面板并切入直接输入 · Collapse top panel and focus terminal |
-| **左键拖选 / 双击 / 三击 · Drag / Click** | 松开自动复制 / 选词 / 选行 · Auto-copy selection, select word, or select line |
-| **鼠标右键 · Right Click** | 粘贴或先复制选中内容再粘贴 · Paste (or copy selection first if any) |
-| **拖动输入框上边框 · Drag Border** | 自由调整底部输入框高度 · Resize bottom input box height |
+<p><b>点击 <code>收: ... 发: ...</code></b> — 切换累计字节数与实时速率</p>
+<p><b>点击中间终端区</b> — 自动收起顶部面板并切入直接输入</p>
+<p><b>左键拖选 / 双击 / 三击</b> — 自动复制 / 选词 / 选行</p>
+<p><b>鼠标右键</b> — 粘贴（有选中内容时先复制）</p>
+<p><b>拖动输入框上边框</b> — 调整底部输入框高度</p>
 
 </div>
