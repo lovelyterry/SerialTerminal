@@ -5,23 +5,33 @@
 **Cross-Platform Serial & Network Terminal Assistant**  
 **在终端里使用的跨平台串口与网络调试工具（支持 Windows Terminal / VS Code 标签页集成）**
 
-[![Windows](https://img.shields.io/badge/Windows-0078D4?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZmZmZiI%2BPHBhdGggZD0iTTMgM2g4LjV2OC41SDNWM3ptOS41IDBIMjF2OC41aC04LjVWM3pNMyAxMi41aDguNVYyMUgzdi04LjV6bTkuNSAwSDIxVjIxaC04LjV2LTguNXoiLz48L3N2Zz4%3D)](#)
-[![macOS](https://img.shields.io/badge/macOS-000000?style=for-the-badge&logo=apple&logoColor=white)](#)
-[![Linux](https://img.shields.io/badge/Linux-E95420?style=for-the-badge&logo=linux&logoColor=white)](#)
-[![Rust](https://img.shields.io/badge/Rust-DEA584?style=for-the-badge&logo=rust&logoColor=black)](#)
+[![Version](https://img.shields.io/github/v/release/lovelyterry/SerialTerminal?style=flat-square&label=Version&color=2563eb)](https://github.com/lovelyterry/SerialTerminal/releases)
+[![Windows](https://img.shields.io/badge/Platform-Windows-0078D6?style=flat-square&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZmZmZiI%2BPHBhdGggZD0iTTMgM2g4LjV2OC41SDNWM3ptOS41IDBIMjF2OC41aC04LjVWM3pNMyAxMi41aDguNVYyMUgzdi04LjV6bTkuNSAwSDIxVjIxaC04LjV2LTguNXoiLz48L3N2Zz4%3D)](#)
+[![macOS](https://img.shields.io/badge/Platform-macOS-000000?style=flat-square&logo=apple&logoColor=white)](#)
+[![Linux](https://img.shields.io/badge/Platform-Linux-FCC624?style=flat-square&logo=linux&logoColor=black)](#)
+[![Rust](https://img.shields.io/badge/Language-Rust-DEA584?style=flat-square&logo=rust&logoColor=black)](#)
+[![Build](https://img.shields.io/github/actions/workflow/status/lovelyterry/SerialTerminal/release.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=Build)](https://github.com/lovelyterry/SerialTerminal/actions)
 <br>
-[![Protocols](https://img.shields.io/badge/Protocols-Serial%20%7C%20SSH%20%7C%20Telnet%20%7C%20WS%20%7C%20TCP%20%7C%20UDP-0078D4?style=for-the-badge)](#)
+[![Protocols](https://img.shields.io/badge/Protocols-Serial%20%7C%20SSH%20%7C%20Telnet%20%7C%20WS%20%7C%20TCP%20%7C%20UDP-0078D4?style=flat-square)](#)
 
-[![简体中文](https://img.shields.io/badge/语言-简体中文-1f6feb?style=flat-square)](#功能特性)
-[![English](https://img.shields.io/badge/Language-English-24292f?style=flat-square)](#english)
+<p>
+  <a href="#功能特性"><img src="https://img.shields.io/badge/语言-简体中文-1f6feb?style=flat-square" alt="简体中文"></a>
+  <a href="#english"><img src="https://img.shields.io/badge/Language-English-24292f?style=flat-square" alt="English"></a>
+</p>
+
+[功能特性](#功能特性) · [安装与集成](#一安装与集成) · [从源码构建](#二从源码构建) · [使用说明](#三使用说明) · [鼠标与快捷键](#四鼠标与快捷键)
 
 </div>
 
 ---
 
-## 功能特性
+<a id="功能特性"></a>
+<h2 align="center">✨ 功能特性</h2>
 
-**Serial Terminal** 是一款轻量级、跨平台的**串口与网络调试工具**，可直接运行在 **Windows Terminal**、**VS Code** 或任意 **Linux / macOS** 终端中，将**串口调试 (COM/UART)**、**SSH / Telnet / TCP / UDP / WebSocket** 以及 **X/Y/ZMODEM 文件传输**集成于单一可执行程序中。
+<p align="center">
+<b>Serial Terminal</b> 是一款轻量级、跨平台的<b>串口与网络调试工具</b>，可直接运行在 <b>Windows Terminal</b>、<b>VS Code</b> 或任意 <b>Linux / macOS</b> 终端中，<br>
+将<b>串口调试 (COM/UART)</b>、<b>SSH / Telnet / TCP / UDP / WebSocket</b> 以及 <b>X/Y/ZMODEM 文件传输</b>集成于单一可执行程序中。
+</p>
 
 - **串口调试 (Serial / UART / COM)**：自动检测串口设备，支持波特率、数据位、校验位、停止位、流控以及断线自动重连。
 - **网络调试 (SSH / Telnet / TCP / UDP / WebSocket)**：支持 SSH（密码或私钥）、Telnet、WS/WSS、TCP（客户端/服务器）、UDP（客户端/服务器/组播）。
@@ -32,7 +42,8 @@
 
 ---
 
-## 一、安装与集成
+<a id="一安装与集成"></a>
+<h2 align="center">📦 一、安装与集成</h2>
 
 ### 1. 放置程序
 从 Releases 下载（或自行编译）`serial-terminal.exe`，放到固定目录，例如：
@@ -83,7 +94,8 @@ C:\serial-terminal.exe
 
 ---
 
-## 二、从源码构建
+<a id="二从源码构建"></a>
+<h2 align="center">🛠️ 二、从源码构建</h2>
 
 需要安装 Rust 工具链：
 
@@ -97,7 +109,8 @@ cargo build --release
 
 ---
 
-## 三、使用说明
+<a id="三使用说明"></a>
+<h2 align="center">📖 三、使用说明</h2>
 
 ### 1. 连接串口
 1. 点击 **`端口`**，**连接方式** 选 **串口**。
@@ -124,6 +137,8 @@ cargo build --release
 
 ### 5. 常用设置（「设置」面板）
 
+<div align="center">
+
 | 选项 | 说明 |
 | --- | --- |
 | **字符编码** | 切换 UTF-8、GBK 等编码 |
@@ -138,9 +153,14 @@ cargo build --release
 | **文件传输** | 选择 ZMODEM / YMODEM / XMODEM 发送或接收 |
 | **界面语言** | 支持自动识别系统语言，或手动切换中文 / English |
 
+</div>
+
 ---
 
-## 四、鼠标与快捷键
+<a id="四鼠标与快捷键"></a>
+<h2 align="center">⌨️ 四、鼠标与快捷键</h2>
+
+<div align="center">
 
 | 操作 | 作用 |
 | --- | --- |
@@ -153,11 +173,17 @@ cargo build --release
 | **`↑` / `↓`** | 翻阅历史发送记录 |
 | **`Alt + S` / `F3` / `Esc`** | 开启搜索 / 下一条匹配 / 退出搜索、隐藏输入框或收起设置面板 |
 
+</div>
+
 ---
 
 <a id="english"></a>
+<h2 align="center">🌐 English Documentation</h2>
 
-**Serial Terminal** is a lightweight, cross-platform **Serial Port & Network Debugging Tool** that runs directly inside **Windows Terminal**, **VS Code**, or any **Linux / macOS** terminal—combining **Serial (COM/UART)**, **SSH / Telnet / TCP / UDP / WebSocket**, and **X/Y/ZMODEM file transfer** in a single executable.
+<p align="center">
+<b>Serial Terminal</b> is a lightweight, cross-platform <b>Serial Port &amp; Network Debugging Tool</b> that runs directly inside <b>Windows Terminal</b>, <b>VS Code</b>, or any <b>Linux / macOS</b> terminal—<br>
+combining <b>Serial (COM/UART)</b>, <b>SSH / Telnet / TCP / UDP / WebSocket</b>, and <b>X/Y/ZMODEM file transfer</b> in a single executable.
+</p>
 
 ### Features
 
@@ -210,6 +236,8 @@ cargo build --release
 
 ### Mouse & Shortcuts
 
+<div align="center">
+
 | Action | Description |
 | --- | --- |
 | **Click `Rx: ... Tx: ...`** | Toggle total bytes / live transfer rate |
@@ -220,3 +248,11 @@ cargo build --release
 | **`Enter` / `Ctrl + Enter`** | New line / Send input |
 | **`↑` / `↓`** | Browse send history |
 | **`Alt + S` / `F3` / `Esc`** | Open search / Next match / Close search, hide input box, or collapse panel |
+
+</div>
+
+---
+
+<div align="center">
+  <sub>Made with ❤️ in Rust · <a href="https://github.com/lovelyterry/SerialTerminal/releases">Releases</a> · <a href="https://github.com/lovelyterry/SerialTerminal/actions">Actions</a></sub>
+</div>
