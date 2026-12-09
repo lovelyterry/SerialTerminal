@@ -56,46 +56,70 @@
   <sub>A single standalone binary that runs directly in Windows Terminal, VS Code, or any Linux / macOS terminal.</sub>
 </p>
 
-- **🔌 串口调试 · Serial Debug**  
-  自动识别可用串口，支持自定义波特率、数据位、校验位、停止位、流控和断线自动重连。  
+<div align="center">
+
+<p>
+  <b>🔌 串口调试 · Serial Debug</b><br>
+  自动识别可用串口，支持自定义波特率、数据位、校验位、停止位、流控和断线自动重连。<br>
   <sub>Auto-detects serial ports with custom baud rates, framing, flow control, and auto-reconnect.</sub>
+</p>
 
-- **🌐 网络调试 · Network Protocols**  
-  支持 **SSH**、**Telnet**、**WS/WSS**、**TCP** 和 **UDP**。  
+<p>
+  <b>🌐 网络调试 · Network Protocols</b><br>
+  支持 <b>SSH</b>、<b>Telnet</b>、<b>WS/WSS</b>、<b>TCP</b> 和 <b>UDP</b>。<br>
   <sub>Supports SSH, Telnet, WS/WSS, TCP, and UDP.</sub>
+</p>
 
-- **📁 文件传输 · X / Y / ZMODEM**  
-  通过系统文件框选文件收发；对端发起 ZMODEM 时自动弹窗接收，顶部显示进度条与取消按钮。  
+<p>
+  <b>📁 文件传输 · X / Y / ZMODEM</b><br>
+  通过系统文件框选文件收发；对端发起 ZMODEM 时自动弹窗接收，顶部显示进度条与取消按钮。<br>
   <sub>Native file dialogs for X/Y/ZMODEM, auto-receive popup for ZMODEM, and a top progress bar with cancel button.</sub>
+</p>
 
-- **🔍 搜索与过滤 · Search & Filter**  
-  支持关键字高亮、正则 `.*`、区分大小写 `Aa`，以及只看命中行的**过滤模式**。  
-  <sub>Keyword highlighting, regex `.*`, case sensitivity `Aa`, and Filter mode for matching lines only.</sub>
+<p>
+  <b>🔍 搜索与过滤 · Search &amp; Filter</b><br>
+  支持关键字高亮、正则 <code>.*</code>、区分大小写 <code>Aa</code>，以及只看命中行的<b>过滤模式</b>。<br>
+  <sub>Keyword highlighting, regex <code>.*</code>, case sensitivity <code>Aa</code>, and Filter mode for matching lines only.</sub>
+</p>
 
-- **🧩 终端标签页集成 · Terminal Integration**  
-  在「设置」里可直接把程序添加到 **Windows Terminal** 或 **VS Code**，不用手动改 JSON 配置。  
+<p>
+  <b>🧩 终端标签页集成 · Terminal Integration</b><br>
+  在「设置」里可直接把程序添加到 <b>Windows Terminal</b> 或 <b>VS Code</b>，不用手动改 JSON 配置。<br>
   <sub>Add or remove Serial Terminal in Windows Terminal and VS Code directly from Settings—no JSON editing needed.</sub>
+</p>
 
-- **🎨 编码与辅助 · Encoding & Utilities**  
-  支持 **UTF-8 / GBK** 切换、时间戳、保存日志、定时循环发送、多语言界面和收发速率统计。  
+<p>
+  <b>🎨 编码与辅助 · Encoding &amp; Utilities</b><br>
+  支持 <b>UTF-8 / GBK</b> 切换、时间戳、保存日志、定时循环发送、多语言界面和收发速率统计。<br>
   <sub>UTF-8 / GBK encoding, timestamps, log saving, timed repeat send, multi-language UI, and live transfer stats.</sub>
+</p>
+
+</div>
 
 ---
 
 <a id="usage"></a>
 <h2 align="center">📖 使用说明 · Usage</h2>
 
-### 🔌 连接串口 · Serial
-1. 点击 **端口**，连接方式选择 **串口**。
-2. 选择 **串口号** 与 **波特率**，选中波特率按 <kbd>e</kbd> 可自定义。
-3. 点击底部 **连接** 开始通信。  
-   <sub>Click <b>Port</b> → <b>Serial</b> → pick port &amp; baud rate → <b>Connect</b>.</sub>
+<div align="center">
 
-### 🌐 连接网络 · Network
-1. 点击 **端口**，连接方式选择 **网络**。
-2. 选择 **SSH / Telnet / WS/WSS / TCP / UDP**，填写主机、端口与角色/私钥。
-3. 点击底部 **连接**。  
-   <sub>Click <b>Port</b> → <b>Network</b> → choose protocol, host/port, role or key → <b>Connect</b>.</sub>
+<h3>🔌 连接串口 · Serial</h3>
+<p>
+  1. 点击 <b>端口</b>，连接方式选择 <b>串口</b>。<br>
+  2. 选择 <b>串口号</b> 与 <b>波特率</b>，选中波特率按 <kbd>e</kbd> 可自定义。<br>
+  3. 点击底部 <b>连接</b> 开始通信。<br>
+  <sub>Click <b>Port</b> → <b>Serial</b> → pick port &amp; baud rate → <b>Connect</b>.</sub>
+</p>
+
+<h3>🌐 连接网络 · Network</h3>
+<p>
+  1. 点击 <b>端口</b>，连接方式选择 <b>网络</b>。<br>
+  2. 选择 <b>SSH / Telnet / WS/WSS / TCP / UDP</b>，填写主机、端口与角色/私钥。<br>
+  3. 点击底部 <b>连接</b>。<br>
+  <sub>Click <b>Port</b> → <b>Network</b> → choose protocol, host/port, role or key → <b>Connect</b>.</sub>
+</p>
+
+</div>
 
 ---
 
