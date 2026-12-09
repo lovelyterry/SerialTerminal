@@ -10,6 +10,7 @@ mod serial;
 mod ssh;
 mod telnet;
 mod ui;
+mod updater;
 mod websocket;
 mod xyzmodem;
 
@@ -194,6 +195,8 @@ pub struct AppState {
     pub show_input_box: bool,
     pub wt_integrated: bool,
     pub vscode_integrated: bool,
+    pub update_status: updater::UpdateStatus,
+    update_rx: Option<mpsc::Receiver<updater::UpdateEvent>>,
     pub panel_collapsed: bool,
     pub input_box_height: u16,
     pub focus_input_in_split: bool,
@@ -378,6 +381,8 @@ impl AppState {
             vscode_integrated: crate::integration::is_integrated(
                 crate::integration::IntegrationTarget::VsCode,
             ),
+            update_status: updater::UpdateStatus::Idle,
+            update_rx: None,
             panel_collapsed: false,
             input_box_height: init_box_h,
             focus_input_in_split: false,
@@ -1045,6 +1050,34 @@ impl AppState {
         }
     }
 
+    fn trigger_update_action(&mut self) {
+        use crate::updater::{UpdateEvent, UpdateStatus};
+        match self.update_status.clone() {
+            UpdateStatus::Checking | UpdateStatus::Downloading(_) => {}
+            UpdateStatus::Available { version, url } => {
+                let (tx, rx) = mpsc::channel();
+                self.update_status = UpdateStatus::Downloading(version.clone());
+                self.update_rx = Some(rx);
+                self.last_notice = format!("正在下载更新 {version}...");
+                thread::spawn(move || {
+                    let res = crate::updater::download_and_replace(&url, &version);
+                    let _ = tx.send(UpdateEvent::Downloaded(res));
+                });
+            }
+            _ => {
+                let (tx, rx) = mpsc::channel();
+                self.update_status = UpdateStatus::Checking;
+                self.update_rx = Some(rx);
+                self.last_notice = "正在检查更新...".to_string();
+                thread::spawn(move || {
+                    let res = crate::updater::check_latest_release();
+                    let _ = tx.send(UpdateEvent::Checked(res));
+                });
+            }
+        }
+        self.title_dirty = true;
+    }
+
     fn run_integration(&mut self, target: crate::integration::IntegrationTarget, install: bool) {
         match crate::integration::integrate(target, install) {
             Ok(msg) | Err(msg) => {
@@ -1429,6 +1462,49 @@ impl AppState {
             if self.search_open {
                 self.recompute_search();
                 dirty = true;
+            }
+        }
+
+        if let Some(rx) = &self.update_rx {
+            match rx.try_recv() {
+                Ok(updater::UpdateEvent::Checked(res)) => {
+                    self.update_rx = None;
+                    dirty = true;
+                    match res {
+                        Ok(updater::UpdateCheck::UpToDate(v)) => {
+                            self.update_status = updater::UpdateStatus::UpToDate(v.clone());
+                            self.last_notice = format!("当前已是最新版本 ({v})");
+                        }
+                        Ok(updater::UpdateCheck::Available { version, url }) => {
+                            self.last_notice = format!("发现新版本 {version}，再次点击即可更新");
+                            self.update_status = updater::UpdateStatus::Available { version, url };
+                        }
+                        Err(e) => {
+                            self.last_notice = e.clone();
+                            self.update_status = updater::UpdateStatus::Error(e);
+                        }
+                    }
+                    self.title_dirty = true;
+                }
+                Ok(updater::UpdateEvent::Downloaded(res)) => {
+                    self.update_rx = None;
+                    dirty = true;
+                    match res {
+                        Ok(v) => {
+                            self.update_status = updater::UpdateStatus::Updated(v.clone());
+                            self.last_notice = format!("已更新到 {v}，请重启程序生效");
+                        }
+                        Err(e) => {
+                            self.last_notice = e.clone();
+                            self.update_status = updater::UpdateStatus::Error(e);
+                        }
+                    }
+                    self.title_dirty = true;
+                }
+                Err(mpsc::TryRecvError::Empty) => {}
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    self.update_rx = None;
+                }
             }
         }
 
@@ -2323,6 +2399,9 @@ impl AppState {
                     crate::integration::IntegrationTarget::VsCode,
                     !self.vscode_integrated,
                 );
+            }
+            SettingItem::CheckUpdate => {
+                self.trigger_update_action();
             }
             SettingItem::Language => {
                 self.open_dropdown(SettingItem::Language);
@@ -4227,6 +4306,7 @@ impl Drop for TerminalRestoreGuard {
 }
 
 fn main() -> io::Result<()> {
+    updater::cleanup_old_binary();
     const MIN_FRAME_INTERVAL: Duration = Duration::from_nanos(8_333_333);
     let original_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |panic_info| {

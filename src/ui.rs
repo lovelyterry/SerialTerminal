@@ -408,6 +408,7 @@ pub enum SettingItem {
     IntegrateWindowsTerminal,
     IntegrateVsCode,
     Language,
+    CheckUpdate,
     ConnectToggle,
 }
 
@@ -443,6 +444,7 @@ impl SettingItem {
                 | Self::SaveToFile
                 | Self::IntegrateWindowsTerminal
                 | Self::IntegrateVsCode
+                | Self::CheckUpdate
         )
     }
 
@@ -513,6 +515,7 @@ impl SettingItem {
                 }
                 items.push(Self::IntegrateVsCode);
                 items.push(Self::Language);
+                items.push(Self::CheckUpdate);
                 items
             }
         }
@@ -1161,6 +1164,35 @@ pub fn build_setting_rows(app: &AppState) -> Vec<(SettingItem, &'static str, Str
                 l.t(Tr::Language),
                 app.language_mode.label(l).to_string(),
                 Color::White,
+            ));
+            let (upd_val, upd_col) = match &app.update_status {
+                crate::updater::UpdateStatus::Idle => {
+                    (l.t(Tr::CheckNow).to_string(), active_palette().accent)
+                }
+                crate::updater::UpdateStatus::Checking => {
+                    (l.t(Tr::CheckingUpdate).to_string(), Color::Yellow)
+                }
+                crate::updater::UpdateStatus::UpToDate(v) => {
+                    (format!("{} ({v})", l.t(Tr::UpToDate)), Color::LightGreen)
+                }
+                crate::updater::UpdateStatus::Available { version, .. } => {
+                    (format!("{} {version}", l.t(Tr::UpdateTo)), Color::LightGreen)
+                }
+                crate::updater::UpdateStatus::Downloading(v) => {
+                    (format!("{} {v}...", l.t(Tr::Updating)), Color::Yellow)
+                }
+                crate::updater::UpdateStatus::Updated(v) => {
+                    (format!("{} ({v})", l.t(Tr::UpdateDone)), Color::LightGreen)
+                }
+                crate::updater::UpdateStatus::Error(e) => {
+                    (e.clone(), active_palette().danger_fg)
+                }
+            };
+            rows.push((
+                SettingItem::CheckUpdate,
+                l.t(Tr::CheckUpdate),
+                upd_val,
+                upd_col,
             ));
         }
     }

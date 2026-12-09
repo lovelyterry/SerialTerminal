@@ -428,7 +428,109 @@ pub fn apply_vscode_json(src: &str, exe_path: &str, install: bool) -> Result<(St
     }
 }
 
+fn paths_equal(a: &str, b: &str) -> bool {
+    if cfg!(windows) {
+        a.eq_ignore_ascii_case(b)
+    } else {
+        a == b
+    }
+}
+
+pub fn has_wt_profile_with_path(src: &str, exe_path: &str) -> bool {
+    let bytes = src.as_bytes();
+    let root_start = skip_ws_and_comments(bytes, 0);
+    if bytes.get(root_start) != Some(&b'{') {
+        return false;
+    }
+    let Some(root_end) = find_matching_delim(src, root_start) else {
+        return false;
+    };
+    let Some((_, prof_val_start, prof_val_end)) =
+        find_object_key_range(src, root_start, root_end, "profiles")
+    else {
+        return false;
+    };
+    if bytes.get(prof_val_start) != Some(&b'{') {
+        return false;
+    }
+    let Some((_, list_start, list_end_excl)) =
+        find_object_key_range(src, prof_val_start, prof_val_end - 1, "list")
+    else {
+        return false;
+    };
+    if bytes.get(list_start) != Some(&b'[') {
+        return false;
+    }
+    let list_end = list_end_excl - 1;
+    let mut i = skip_ws_and_comments(bytes, list_start + 1);
+    while i < list_end {
+        if bytes[i] == b',' {
+            i = skip_ws_and_comments(bytes, i + 1);
+            continue;
+        }
+        if bytes[i] != b'{' {
+            break;
+        }
+        let Some(elem_end_idx) = find_matching_delim(src, i) else {
+            break;
+        };
+        let elem_end = elem_end_idx + 1;
+        if let Some((_, name_val_start, _)) = find_object_key_range(src, i, elem_end_idx, "name")
+            && let Some((name, _)) = parse_json_string(src, name_val_start)
+            && name == PROFILE_NAME
+            && let Some((_, cmd_val_start, _)) =
+                find_object_key_range(src, i, elem_end_idx, "commandline")
+            && let Some((cmd, _)) = parse_json_string(src, cmd_val_start)
+        {
+            return paths_equal(&cmd, exe_path);
+        }
+        i = skip_ws_and_comments(bytes, elem_end);
+    }
+    false
+}
+
+pub fn has_vscode_profile_with_path(src: &str, exe_path: &str) -> bool {
+    let bytes = src.as_bytes();
+    let root_start = skip_ws_and_comments(bytes, 0);
+    if bytes.get(root_start) != Some(&b'{') {
+        return false;
+    }
+    let Some(root_end) = find_matching_delim(src, root_start) else {
+        return false;
+    };
+    let Some((_, prof_start, prof_end_excl)) =
+        find_object_key_range(src, root_start, root_end, vscode_profiles_key())
+    else {
+        return false;
+    };
+    if bytes.get(prof_start) != Some(&b'{') {
+        return false;
+    }
+    let Some((_, _, v_end)) =
+        find_object_key_range(src, prof_start, prof_end_excl - 1, PROFILE_NAME)
+    else {
+        return false;
+    };
+    let Some((_, val_start, _)) =
+        find_object_key_range(src, prof_start, prof_end_excl - 1, PROFILE_NAME)
+    else {
+        return false;
+    };
+    if bytes.get(val_start) != Some(&b'{') {
+        return false;
+    }
+    if let Some((_, path_val_start, _)) = find_object_key_range(src, val_start, v_end - 1, "path")
+        && let Some((p, _)) = parse_json_string(src, path_val_start)
+    {
+        return paths_equal(&p, exe_path);
+    }
+    false
+}
+
 pub fn is_integrated(target: IntegrationTarget) -> bool {
+    let Ok(exe_path) = current_exe_path() else {
+        return false;
+    };
     match target {
         IntegrationTarget::WindowsTerminal => {
             if !cfg!(windows) {
@@ -438,16 +540,14 @@ pub fn is_integrated(target: IntegrationTarget) -> bool {
                 p.exists()
                     && std::fs::read_to_string(&p)
                         .ok()
-                        .and_then(|raw| apply_windows_terminal_json(&raw, "", false).ok())
-                        .is_some_and(|(_, found)| found)
+                        .is_some_and(|raw| has_wt_profile_with_path(&raw, &exe_path))
             })
         }
         IntegrationTarget::VsCode => vscode_settings_paths().into_iter().any(|p| {
             p.exists()
                 && std::fs::read_to_string(&p)
                     .ok()
-                    .and_then(|raw| apply_vscode_json(&raw, "", false).ok())
-                    .is_some_and(|(_, found)| found)
+                    .is_some_and(|raw| has_vscode_profile_with_path(&raw, &exe_path))
         }),
     }
 }
@@ -546,6 +646,8 @@ mod tests {
         assert!(ch1);
         assert!(added.contains(r"C:\\bin\\serial.exe"));
         assert!(added.contains("Serial Terminal"));
+        assert!(has_wt_profile_with_path(&added, r"C:\bin\serial.exe"));
+        assert!(!has_wt_profile_with_path(&added, r"D:\other\serial.exe"));
 
         let (updated, ch2) = apply_windows_terminal_json(&added, r"D:\new\serial.exe", true).unwrap();
         assert!(ch2);
@@ -567,6 +669,8 @@ mod tests {
         assert!(ch1);
         assert!(added.contains(vscode_profiles_key()));
         assert!(added.contains("Serial Terminal"));
+        assert!(has_vscode_profile_with_path(&added, r"C:\bin\serial.exe"));
+        assert!(!has_vscode_profile_with_path(&added, r"D:\other\serial.exe"));
 
         let (updated, ch2) = apply_vscode_json(&added, r"D:\app\serial.exe", true).unwrap();
         assert!(ch2);
