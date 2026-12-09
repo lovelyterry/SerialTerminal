@@ -69,8 +69,8 @@ jobs:
         shell: bash
         run: |
           if [ "${{ matrix.target }}" = "x86_64-pc-windows-msvc" ]; then
-            export RUSTFLAGS="-C target-feature=+crt-static -Zunstable-options -Cpanic=immediate-abort"
-          else
+            export RUSTFLAGS="-C target-feature=+crt-static"
+          elif [ "${{ runner.os }}" != "Windows" ]; then
             export RUSTFLAGS="-Zunstable-options -Cpanic=immediate-abort"
           fi
           cargo build --release --locked --target ${{ matrix.target }} -Z build-std=std,panic_abort
