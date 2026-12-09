@@ -5,10 +5,15 @@
 **Cross-Platform Serial & Network Terminal Assistant**  
 **在终端里使用的跨平台串口与网络调试工具（支持 Windows Terminal / VS Code 标签页集成）**
 
-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-2b2b2b?style=flat-square)](#)
-[![Protocols](https://img.shields.io/badge/Protocols-Serial%20%7C%20SSH%20%7C%20Telnet%20%7C%20WS%20%7C%20TCP%20%7C%20UDP-0078d4?style=flat-square)](#)
+[![Windows](https://img.shields.io/badge/Windows-0078D4?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZmZmZiI%2BPHBhdGggZD0iTTMgM2g4LjV2OC41SDNWM3ptOS41IDBIMjF2OC41aC04LjVWM3pNMyAxMi41aDguNVYyMUgzdi04LjV6bTkuNSAwSDIxVjIxaC04LjV2LTguNXoiLz48L3N2Zz4%3D)](#)
+[![macOS](https://img.shields.io/badge/macOS-000000?style=for-the-badge&logo=apple&logoColor=white)](#)
+[![Linux](https://img.shields.io/badge/Linux-E95420?style=for-the-badge&logo=linux&logoColor=white)](#)
+[![Rust](https://img.shields.io/badge/Rust-DEA584?style=for-the-badge&logo=rust&logoColor=black)](#)
+<br>
+[![Protocols](https://img.shields.io/badge/Protocols-Serial%20%7C%20SSH%20%7C%20Telnet%20%7C%20WS%20%7C%20TCP%20%7C%20UDP-0078D4?style=for-the-badge)](#)
 
-[中文](#功能特性) · [English](#english)
+[![简体中文](https://img.shields.io/badge/语言-简体中文-1f6feb?style=flat-square)](#功能特性)
+[![English](https://img.shields.io/badge/Language-English-24292f?style=flat-square)](#english)
 
 </div>
 
@@ -56,6 +61,7 @@ C:\serial-terminal.exe
 
 4. 保存后，在新建标签页下拉菜单中即可选择 **串口与网络助手**。
 
+> [!TIP]
 > 字体建议选择 `Cascadia Mono` 或 `Consolas`，边框和字符对齐效果较好。
 
 ---
@@ -91,29 +97,7 @@ cargo build --release
 
 ---
 
-## 三、界面布局
-
-```text
-┌─────────────────────────────────────────────────────────────────────────┐
-│  端口  设置           ● 已连接 COM3 115200   收:1.2KB 发:320B  重置 清屏 退出 │
-├─────────────────────────────────────────────────────────────────────────┤
-│  (点击「端口」或「设置」展开配置；点击中间终端区会自动收起)                  │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│   终端输出区                                                             │
-│                                                                         │
-├─────────────────────────────────────────────────────────────────────────┤
-│ >                                                                       │
-└────────────────────────────────────────────────── 搜索   清空   发送 ─────┘
-```
-
-- **顶部栏**：展开/收起 `端口` 与 `设置`、查看连接状态、点击 `收: ... 发: ...` 切换字节数与实时速率、`重置`、`清屏`、`退出`。
-- **中间终端区**：显示设备输出；左键点击该区域后键盘输入会直接发往设备，并自动收起顶部面板。
-- **底部输入框**：支持单行与多行自动增高，可拖动上边框调整高度；右侧提供 `搜索`、`清空`、`发送`。
-
----
-
-## 四、使用说明
+## 三、使用说明
 
 ### 1. 连接串口
 1. 点击 **`端口`**，**连接方式** 选 **串口**。
@@ -156,7 +140,7 @@ cargo build --release
 
 ---
 
-## 五、鼠标与快捷键
+## 四、鼠标与快捷键
 
 | 操作 | 作用 |
 | --- | --- |
