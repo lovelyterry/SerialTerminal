@@ -51,48 +51,16 @@
 <a id="features"></a>
 <h2 align="center">✨ 功能介绍 · Features</h2>
 
-<p align="center">
-  单文件免安装，支持在 <b>Windows Terminal</b>、<b>VS Code</b> 及 <b>Linux / macOS</b> 终端中直接运行。<br>
-  <sub>A single standalone binary that runs directly in Windows Terminal, VS Code, or any Linux / macOS terminal.</sub>
-</p>
-
 <div align="center">
 
-<p>
-  <b>🔌 串口调试 · Serial Debug</b><br>
-  自动识别可用串口，支持自定义波特率、数据位、校验位、停止位、流控和断线自动重连。<br>
-  <sub>Auto-detects serial ports with custom baud rates, framing, flow control, and auto-reconnect.</sub>
-</p>
+<p>单文件免安装，支持在 <b>Windows Terminal</b>、<b>VS Code</b> 及 <b>Linux / macOS</b> 终端中运行。</p>
 
-<p>
-  <b>🌐 网络调试 · Network Protocols</b><br>
-  支持 <b>SSH</b>、<b>Telnet</b>、<b>WS/WSS</b>、<b>TCP</b> 和 <b>UDP</b>。<br>
-  <sub>Supports SSH, Telnet, WS/WSS, TCP, and UDP.</sub>
-</p>
-
-<p>
-  <b>📁 文件传输 · X / Y / ZMODEM</b><br>
-  通过系统文件框选文件收发；对端发起 ZMODEM 时自动弹窗接收，顶部显示进度条与取消按钮。<br>
-  <sub>Native file dialogs for X/Y/ZMODEM, auto-receive popup for ZMODEM, and a top progress bar with cancel button.</sub>
-</p>
-
-<p>
-  <b>🔍 搜索与过滤 · Search &amp; Filter</b><br>
-  支持关键字高亮、正则 <code>.*</code>、区分大小写 <code>Aa</code>，以及只看命中行的<b>过滤模式</b>。<br>
-  <sub>Keyword highlighting, regex <code>.*</code>, case sensitivity <code>Aa</code>, and Filter mode for matching lines only.</sub>
-</p>
-
-<p>
-  <b>🧩 终端标签页集成 · Terminal Integration</b><br>
-  在「设置」里可直接把程序添加到 <b>Windows Terminal</b> 或 <b>VS Code</b>，不用手动改 JSON 配置。<br>
-  <sub>Add or remove Serial Terminal in Windows Terminal and VS Code directly from Settings—no JSON editing needed.</sub>
-</p>
-
-<p>
-  <b>🎨 编码与辅助 · Encoding &amp; Utilities</b><br>
-  支持 <b>UTF-8 / GBK</b> 切换、时间戳、保存日志、定时循环发送、多语言界面和收发速率统计。<br>
-  <sub>UTF-8 / GBK encoding, timestamps, log saving, timed repeat send, multi-language UI, and live transfer stats.</sub>
-</p>
+<p><b>🔌 串口调试 · Serial</b> — 自动识别串口，支持自定义波特率、流控与断线重连</p>
+<p><b>🌐 网络调试 · Network</b> — 支持 SSH / Telnet / WS / TCP / UDP</p>
+<p><b>📁 文件传输 · X / Y / ZMODEM</b> — 系统文件框选文件收发，顶部实时进度条</p>
+<p><b>🔍 搜索与过滤 · Search</b> — 支持高亮、正则 <code>.*</code>、大小写 <code>Aa</code> 与过滤模式</p>
+<p><b>🧩 终端集成 · Integration</b> — 「设置」内一键添加或移除 Windows Terminal / VS Code</p>
+<p><b>🎨 编码与辅助 · Utilities</b> — 支持 UTF-8 / GBK、时间戳、日志保存与循环发送</p>
 
 </div>
 
@@ -103,21 +71,8 @@
 
 <div align="center">
 
-<h3>🔌 连接串口 · Serial</h3>
-<p>
-  1. 点击 <b>端口</b>，连接方式选择 <b>串口</b>。<br>
-  2. 选择 <b>串口号</b> 与 <b>波特率</b>，选中波特率按 <kbd>e</kbd> 可自定义。<br>
-  3. 点击底部 <b>连接</b> 开始通信。<br>
-  <sub>Click <b>Port</b> → <b>Serial</b> → pick port &amp; baud rate → <b>Connect</b>.</sub>
-</p>
-
-<h3>🌐 连接网络 · Network</h3>
-<p>
-  1. 点击 <b>端口</b>，连接方式选择 <b>网络</b>。<br>
-  2. 选择 <b>SSH / Telnet / WS/WSS / TCP / UDP</b>，填写主机、端口与角色/私钥。<br>
-  3. 点击底部 <b>连接</b>。<br>
-  <sub>Click <b>Port</b> → <b>Network</b> → choose protocol, host/port, role or key → <b>Connect</b>.</sub>
-</p>
+<p><b>🔌 连接串口 · Serial</b>：<code>端口</code> → <code>串口</code> → 选择串口号与波特率（按 <kbd>e</kbd> 自定义）→ <code>连接</code></p>
+<p><b>🌐 连接网络 · Network</b>：<code>端口</code> → <code>网络</code> → 选择协议并填写主机端口 → <code>连接</code></p>
 
 </div>
 
