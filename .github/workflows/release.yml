@@ -68,12 +68,12 @@ jobs:
       - name: Build
         shell: bash
         run: |
-          if [ "${{ matrix.target }}" = "x86_64-pc-windows-msvc" ]; then
-            export RUSTFLAGS="-C target-feature=+crt-static"
-          elif [ "${{ runner.os }}" != "Windows" ]; then
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            cargo build --release --locked --target ${{ matrix.target }}
+          else
             export RUSTFLAGS="-Zunstable-options -Cpanic=immediate-abort"
+            cargo build --release --locked --target ${{ matrix.target }} -Z build-std=std,panic_abort
           fi
-          cargo build --release --locked --target ${{ matrix.target }} -Z build-std=std,panic_abort
 
       - name: Stage Binary (Windows)
         if: runner.os == 'Windows'
