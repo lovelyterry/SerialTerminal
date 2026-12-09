@@ -2,10 +2,8 @@
 
 <h1>Serial Terminal</h1>
 
-<p>
-  <h3>Cross-Platform Serial &amp; Network Terminal Assistant</h3>
-  <strong>直接在终端里使用的串口与网络调试工具，支持添加到 Windows Terminal 和 VS Code 标签页</strong>
-</p>
+<h3>Cross-Platform Serial &amp; Network Terminal Assistant</h3>
+<p><strong>直接在终端里使用的串口与网络调试工具，支持添加到 Windows Terminal 和 VS Code 标签页</strong></p>
 
 <p>
   <a href="https://github.com/lovelyterry/SerialTerminal/releases"><img src="https://img.shields.io/github/v/release/lovelyterry/SerialTerminal?style=flat-square&label=Version&color=2563eb" alt="Version"></a>
@@ -58,116 +56,76 @@
   <sub>A single standalone binary that runs directly in Windows Terminal, VS Code, or any Linux / macOS terminal.</sub>
 </p>
 
-<table width="100%">
-  <tr>
-    <td width="50%" valign="top">
-      <h4>🔌 串口调试 · Serial Debug</h4>
-      自动识别可用串口，支持自定义波特率、数据位、校验位、停止位、流控和断线自动重连。<br>
-          <sub>Auto-detects serial ports with custom baud rates, framing, flow control, and auto-reconnect.</sub>
-    </td>
-    <td width="50%" valign="top">
-      <h4>🌐 网络调试 · Network Protocols</h4>
-      支持 <b>SSH</b>、<b>Telnet</b>、<b>WS/WSS</b>、<b>TCP</b> 和 <b>UDP</b>。<br>
-      <sub>Supports SSH, Telnet, WS/WSS, TCP, and UDP.</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h4>📁 文件传输 · X / Y / ZMODEM</h4>
-      通过系统文件框选文件收发；对端发起 ZMODEM 时自动弹窗接收，顶部显示进度条与取消按钮。<br>
-      <sub>Native file dialogs for X/Y/ZMODEM, auto-receive popup for ZMODEM, and a top progress bar with cancel button.</sub>
-    </td>
-    <td width="50%" valign="top">
-      <h4>🔍 搜索与过滤 · Search &amp; Filter</h4>
-      支持关键字高亮、正则 <code>.*</code>、区分大小写 <code>Aa</code>，以及只看命中行的<b>过滤模式</b>。<br>
-      <sub>Keyword highlighting, regex <code>.*</code>, case sensitivity <code>Aa</code>, and Filter mode for matching lines only.</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h4>🧩 终端标签页集成 · Terminal Integration</h4>
-      在「设置」里可直接把程序添加到 <b>Windows Terminal</b> 或 <b>VS Code</b>，不用手动改 JSON 配置。<br>
-      <sub>Add or remove Serial Terminal in Windows Terminal and VS Code directly from Settings—no JSON editing needed.</sub>
-    </td>
-    <td width="50%" valign="top">
-      <h4>🎨 编码与辅助 · Encoding &amp; Utilities</h4>
-      支持 <b>UTF-8 / GBK</b> 切换、时间戳、保存日志、定时循环发送、多语言界面和收发速率统计。<br>
-      <sub>UTF-8 / GBK encoding, timestamps, log saving, timed repeat send, multi-language UI, and live transfer stats.</sub>
-    </td>
-  </tr>
-</table>
+- **🔌 串口调试 · Serial Debug**  
+  自动识别可用串口，支持自定义波特率、数据位、校验位、停止位、流控和断线自动重连。  
+  <sub>Auto-detects serial ports with custom baud rates, framing, flow control, and auto-reconnect.</sub>
+
+- **🌐 网络调试 · Network Protocols**  
+  支持 **SSH**、**Telnet**、**WS/WSS**、**TCP** 和 **UDP**。  
+  <sub>Supports SSH, Telnet, WS/WSS, TCP, and UDP.</sub>
+
+- **📁 文件传输 · X / Y / ZMODEM**  
+  通过系统文件框选文件收发；对端发起 ZMODEM 时自动弹窗接收，顶部显示进度条与取消按钮。  
+  <sub>Native file dialogs for X/Y/ZMODEM, auto-receive popup for ZMODEM, and a top progress bar with cancel button.</sub>
+
+- **🔍 搜索与过滤 · Search & Filter**  
+  支持关键字高亮、正则 `.*`、区分大小写 `Aa`，以及只看命中行的**过滤模式**。  
+  <sub>Keyword highlighting, regex `.*`, case sensitivity `Aa`, and Filter mode for matching lines only.</sub>
+
+- **🧩 终端标签页集成 · Terminal Integration**  
+  在「设置」里可直接把程序添加到 **Windows Terminal** 或 **VS Code**，不用手动改 JSON 配置。  
+  <sub>Add or remove Serial Terminal in Windows Terminal and VS Code directly from Settings—no JSON editing needed.</sub>
+
+- **🎨 编码与辅助 · Encoding & Utilities**  
+  支持 **UTF-8 / GBK** 切换、时间戳、保存日志、定时循环发送、多语言界面和收发速率统计。  
+  <sub>UTF-8 / GBK encoding, timestamps, log saving, timed repeat send, multi-language UI, and live transfer stats.</sub>
 
 ---
 
 <a id="usage"></a>
 <h2 align="center">📖 使用说明 · Usage</h2>
 
-<table width="100%">
-  <tr>
-    <td width="50%" valign="top">
-      <h4>🔌 连接串口 · Serial</h4>
-      <ol>
-        <li>点击 <b>端口</b>，连接方式选择 <b>串口</b>。</li>
-        <li>选择 <b>串口号</b> 与 <b>波特率</b>，选中波特率按 <kbd>e</kbd> 可自定义。</li>
-        <li>点击底部 <b>连接</b> 开始通信。<br><sub>Click <b>Port</b> → <b>Serial</b> → pick port &amp; baud rate → <b>Connect</b>.</sub></li>
-      </ol>
-    </td>
-    <td width="50%" valign="top">
-      <h4>🌐 连接网络 · Network</h4>
-      <ol>
-        <li>点击 <b>端口</b>，连接方式选择 <b>网络</b>。</li>
-        <li>选择 <b>SSH / Telnet / WS/WSS / TCP / UDP</b>，填写主机、端口与角色/私钥。</li>
-        <li>点击底部 <b>连接</b>。<br><sub>Click <b>Port</b> → <b>Network</b> → choose protocol, host/port, role or key → <b>Connect</b>.</sub></li>
-      </ol>
-    </td>
-  </tr>
-</table>
+### 🔌 连接串口 · Serial
+1. 点击 **端口**，连接方式选择 **串口**。
+2. 选择 **串口号** 与 **波特率**，选中波特率按 <kbd>e</kbd> 可自定义。
+3. 点击底部 **连接** 开始通信。  
+   <sub>Click <b>Port</b> → <b>Serial</b> → pick port &amp; baud rate → <b>Connect</b>.</sub>
+
+### 🌐 连接网络 · Network
+1. 点击 **端口**，连接方式选择 **网络**。
+2. 选择 **SSH / Telnet / WS/WSS / TCP / UDP**，填写主机、端口与角色/私钥。
+3. 点击底部 **连接**。  
+   <sub>Click <b>Port</b> → <b>Network</b> → choose protocol, host/port, role or key → <b>Connect</b>.</sub>
 
 ---
 
 <a id="settings"></a>
 <h2 align="center">⚙️ 常用设置 · Settings</h2>
 
-<table width="100%">
-  <thead>
-    <tr>
-      <th width="34%" align="left">选项<br><sub>Setting</sub></th>
-      <th width="66%" align="left">说明<br><sub>Description</sub></th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr><td><b>字符编码</b><br><sub>Charset</sub></td><td>切换 <code>UTF-8</code>、<code>GBK</code> 等编码<br><sub>Switch encoding</sub></td></tr>
-    <tr><td><b>发送新行</b><br><sub>Newline</sub></td><td>切换发送附加换行符<br><sub>Line ending appended on send</sub></td></tr>
-    <tr><td><b>显示时间</b><br><sub>Timestamp</sub></td><td>在收到的数据前加上时间戳<br><sub>Prepend timestamps to received data</sub></td></tr>
-    <tr><td><b>本地回显</b><br><sub>Local Echo</sub></td><td>在屏幕上显示本地敲入的字符<br><sub>Echo typed characters locally</sub></td></tr>
-    <tr><td><b>自动重连</b><br><sub>Auto Reconnect</sub></td><td>串口重插或网络断开后自动重连<br><sub>Reconnect automatically on drop</sub></td></tr>
-    <tr><td><b>显示输入框</b><br><sub>Input Box</sub></td><td>隐藏/显示底部输入区<br><sub>Show or hide the bottom input area</sub></td></tr>
-    <tr><td><b>保存到文件</b><br><sub>Save Log</sub></td><td>选择文件持续记录收发内容<br><sub>Log session traffic to a file</sub></td></tr>
-    <tr><td><b>循环发送</b><br><sub>Repeat Send</sub></td><td>按毫秒间隔重复发送<br><sub>Timed repeat send in ms</sub></td></tr>
-    <tr><td><b>历史行数</b><br><sub>Scrollback</sub></td><td>设置终端可回看历史行数<br><sub>Max scrollback lines</sub></td></tr>
-    <tr><td><b>文件传输</b><br><sub>File Transfer</sub></td><td>选择 ZMODEM / YMODEM / XMODEM 收发<br><sub>Send/receive via X/Y/ZMODEM</sub></td></tr>
-    <tr><td><b>终端集成</b><br><sub>Integration</sub></td><td>添加到 Windows Terminal / VS Code 或移除<br><sub>Add/remove terminal profiles</sub></td></tr>
-    <tr><td><b>界面语言</b><br><sub>Language</sub></td><td>自动识别系统语言或手动切换<br><sub>Auto-detect or manually switch UI language</sub></td></tr>
-  </tbody>
-</table>
+| 选项<br><sub>Setting</sub> | 说明<br><sub>Description</sub> |
+| :--- | :--- |
+| **字符编码**<br><sub>Charset</sub> | 切换 `UTF-8`、`GBK` 等编码<br><sub>Switch encoding</sub> |
+| **发送新行**<br><sub>Newline</sub> | 切换发送附加换行符<br><sub>Line ending appended on send</sub> |
+| **显示时间**<br><sub>Timestamp</sub> | 在收到的数据前加上时间戳<br><sub>Prepend timestamps to received data</sub> |
+| **本地回显**<br><sub>Local Echo</sub> | 在屏幕上显示本地敲入的字符<br><sub>Echo typed characters locally</sub> |
+| **自动重连**<br><sub>Auto Reconnect</sub> | 串口重插或网络断开后自动重连<br><sub>Reconnect automatically on drop</sub> |
+| **显示输入框**<br><sub>Input Box</sub> | 隐藏/显示底部输入区<br><sub>Show or hide the bottom input area</sub> |
+| **保存到文件**<br><sub>Save Log</sub> | 选择文件持续记录收发内容<br><sub>Log session traffic to a file</sub> |
+| **循环发送**<br><sub>Repeat Send</sub> | 按毫秒间隔重复发送<br><sub>Timed repeat send in ms</sub> |
+| **历史行数**<br><sub>Scrollback</sub> | 设置终端可回看历史行数<br><sub>Max scrollback lines</sub> |
+| **文件传输**<br><sub>File Transfer</sub> | 选择 ZMODEM / YMODEM / XMODEM 收发<br><sub>Send/receive via X/Y/ZMODEM</sub> |
+| **终端集成**<br><sub>Integration</sub> | 添加到 Windows Terminal / VS Code 或移除<br><sub>Add/remove terminal profiles</sub> |
+| **界面语言**<br><sub>Language</sub> | 自动识别系统语言或手动切换<br><sub>Auto-detect or manually switch UI language</sub> |
 
 ---
 
 <a id="shortcuts"></a>
 <h2 align="center">🖱️ 鼠标操作 · Mouse Controls</h2>
 
-<table width="100%">
-  <thead>
-    <tr>
-      <th width="34%" align="left">操作<br><sub>Action</sub></th>
-      <th width="66%" align="left">说明<br><sub>Description</sub></th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr><td><b>点击 <code>收: ... 发: ...</code></b><br><sub>Click <code>Rx / Tx</code></sub></td><td>切换累计字节数 / 实时速率<br><sub>Toggle total bytes / live rate</sub></td></tr>
-    <tr><td><b>点击中间终端区</b><br><sub>Click Terminal</sub></td><td>自动收起顶部面板并切入直接输入<br><sub>Collapse panel &amp; focus terminal</sub></td></tr>
-    <tr><td><b>左键拖选 / 双击 / 三击</b><br><sub>Drag / Double / Triple Click</sub></td><td>松开自动复制 / 选词 / 选行<br><sub>Auto-copy / select word / select line</sub></td></tr>
-    <tr><td><b>鼠标右键</b><br><sub>Right Click</sub></td><td>粘贴<br><sub>Paste</sub></td></tr>
-    <tr><td><b>拖动输入框上边框</b><br><sub>Drag Border</sub></td><td>调整输入框高度<br><sub>Resize bottom input box height</sub></td></tr>
-  </tbody>
-</table>
+| 操作<br><sub>Action</sub> | 说明<br><sub>Description</sub> |
+| :--- | :--- |
+| **点击 `收: ... 发: ...`**<br><sub>Click `Rx / Tx`</sub> | 切换累计字节数 / 实时速率<br><sub>Toggle total bytes / live rate</sub> |
+| **点击中间终端区**<br><sub>Click Terminal</sub> | 自动收起顶部面板并切入直接输入<br><sub>Collapse panel &amp; focus terminal</sub> |
+| **左键拖选 / 双击 / 三击**<br><sub>Drag / Double / Triple Click</sub> | 松开自动复制 / 选词 / 选行<br><sub>Auto-copy / select word / select line</sub> |
+| **鼠标右键**<br><sub>Right Click</sub> | 粘贴<br><sub>Paste</sub> |
+| **拖动输入框上边框**<br><sub>Drag Border</sub> | 调整输入框高度<br><sub>Resize bottom input box height</sub> |
