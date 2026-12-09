@@ -35,7 +35,7 @@
 ---
 
 <a id="preview"></a>
-<h2 align="center">📸 界面预览<br><sub>Preview</sub></h2>
+<h2 align="center">📸 界面预览 · Preview</h2>
 
 <div align="center">
   <p>
@@ -51,7 +51,7 @@
 ---
 
 <a id="features"></a>
-<h2 align="center">✨ 功能介绍<br><sub>Features</sub></h2>
+<h2 align="center">✨ 功能介绍 · Features</h2>
 
 <p align="center">
   单文件免安装，支持在 <b>Windows Terminal</b>、<b>VS Code</b> 及 <b>Linux / macOS</b> 终端中直接运行。<br>
@@ -100,7 +100,7 @@
 ---
 
 <a id="usage"></a>
-<h2 align="center">📖 使用说明<br><sub>Usage</sub></h2>
+<h2 align="center">📖 使用说明 · Usage</h2>
 
 <table width="100%">
   <tr>
@@ -126,7 +126,7 @@
 ---
 
 <a id="settings"></a>
-<h2 align="center">⚙️ 常用设置<br><sub>Settings</sub></h2>
+<h2 align="center">⚙️ 常用设置 · Settings</h2>
 
 <table width="100%">
   <thead>
@@ -154,7 +154,7 @@
 ---
 
 <a id="shortcuts"></a>
-<h2 align="center">🖱️ 鼠标操作<br><sub>Mouse Controls</sub></h2>
+<h2 align="center">🖱️ 鼠标操作 · Mouse Controls</h2>
 
 <table width="100%">
   <thead>
