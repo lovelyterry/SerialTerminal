@@ -3,7 +3,7 @@
 <h1>Serial Terminal</h1>
 
 <h3>Cross-Platform Serial &amp; Network Terminal Assistant</h3>
-<p><strong>直接在终端里使用的串口与网络或网络登陆TTY，支持添加到 Windows Terminal 和 VS Code 标签页</strong></p>
+<p><strong>支持添加到 Windows Terminal 和 VS Code 标签页的跨平台串口与网络终端助手</strong></p>
 
 <p>
   <a href="https://github.com/lovelyterry/SerialTerminal/releases"><img src="https://img.shields.io/github/v/release/lovelyterry/SerialTerminal?style=flat-square&label=Version&color=2563eb" alt="Version"></a>
