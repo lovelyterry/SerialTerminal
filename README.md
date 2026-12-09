@@ -58,7 +58,7 @@
 | 功能 · Feature | 说明 · Description |
 | :--- | :--- |
 | **🔌 串口登录 TTY · Serial TTY** | 自动识别串口，支持自定义波特率、流控与断线重连 · Auto-detect ports, custom baud &amp; reconnect |
-| **🌐 网络调试 · Network** | 支持 SSH / Telnet / WS / TCP / UDP · Supports SSH, Telnet, WS/WSS, TCP &amp; UDP |
+| **🌐 网络终端 · Network** | 支持 SSH / Telnet / WS / TCP / UDP · Supports SSH, Telnet, WS/WSS, TCP &amp; UDP |
 | **📁 文件传输 · File Transfer** | 系统文件框选文件收发，顶部实时进度条 · Native file dialog for X/Y/ZMODEM &amp; progress bar |
 | **🔍 搜索与过滤 · Search** | 支持高亮、正则 `.*`、大小写 `Aa` 与过滤模式 · Highlight, regex `.*`, case &amp; filter mode |
 | **🧩 终端集成 · Integration** | 「设置」内一键添加或移除 Windows Terminal / VS Code · One-click terminal profile setup |
