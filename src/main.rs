@@ -166,6 +166,13 @@ impl OutputFormatter {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TermSelMode {
+    Char,
+    Word,
+    Line,
+}
+
 pub struct AppState {
     pub is_network: bool,
     pub serial_cfg: SerialConfig,
@@ -225,8 +232,11 @@ pub struct AppState {
     last_spinner_tick: Instant,
     pub title_dirty: bool,
     pub term_parser: vt100::Parser,
-    pub term_sel: Option<((u16, u16), (u16, u16))>,
-    term_sel_anchor: Option<(u16, u16)>,
+    pub term_sel: Option<((u16, isize), (u16, isize))>,
+    term_sel_anchor: Option<(u16, isize)>,
+    term_sel_anchor_span: Option<((u16, isize), (u16, isize))>,
+    term_sel_mode: TermSelMode,
+    term_sel_drag_pos: Option<(u16, u16)>,
     selecting_terminal: bool,
     selecting_input: bool,
     last_click_info: Option<(u16, u16, Instant, u8)>,
@@ -413,6 +423,9 @@ impl AppState {
             term_parser,
             term_sel: None,
             term_sel_anchor: None,
+            term_sel_anchor_span: None,
+            term_sel_mode: TermSelMode::Char,
+            term_sel_drag_pos: None,
             selecting_terminal: false,
             selecting_input: false,
             last_click_info: None,
@@ -1033,8 +1046,30 @@ impl AppState {
     }
 
     fn feed_terminal(&mut self, bytes: &[u8]) {
+        let prev_sb_len = self.term_parser.screen().scrollback_len();
         self.term_parser.process(bytes);
-        self.term_parser.screen_mut().set_scrollback(0);
+        let new_sb_len = self.term_parser.screen().scrollback_len();
+        let scrolled = new_sb_len.saturating_sub(prev_sb_len) as isize;
+        if scrolled > 0 {
+            let min_row = -(self.term_parser.screen().scrollback_capacity() as isize);
+            if let Some((a, b)) = self.term_sel.as_mut() {
+                a.1 -= scrolled;
+                b.1 -= scrolled;
+                if a.1 < min_row && b.1 < min_row {
+                    self.term_sel = None;
+                }
+            }
+            if let Some(anchor) = self.term_sel_anchor.as_mut() {
+                anchor.1 -= scrolled;
+            }
+            if let Some((a, b)) = self.term_sel_anchor_span.as_mut() {
+                a.1 -= scrolled;
+                b.1 -= scrolled;
+            }
+        }
+        if !self.selecting_terminal {
+            self.term_parser.screen_mut().set_scrollback(0);
+        }
         if self.search_open {
             self.search_dirty = true;
         }
@@ -1319,8 +1354,8 @@ impl AppState {
         }
     }
 
-    fn copy_selection(&mut self, sel: ((u16, u16), (u16, u16))) {
-        let text = ui::extract_selection_text(self.term_parser.screen(), sel);
+    fn copy_selection(&mut self, sel: ((u16, isize), (u16, isize))) {
+        let text = ui::extract_selection_text(self.term_parser.screen_mut(), sel);
         if text.is_empty() {
             return;
         }
@@ -1328,6 +1363,132 @@ impl AppState {
             self.last_notice = "已复制选中内容".to_string();
             self.title_dirty = true;
         }
+    }
+
+    fn term_pos_at(&self, col: u16, row: u16, hitmap: &HitMap) -> (u16, isize) {
+        let (term_rows, term_cols) = self.term_parser.screen().size();
+        let c = col
+            .saturating_sub(hitmap.term_area.x)
+            .min(term_cols.get().saturating_sub(1));
+        let vis_r = row
+            .saturating_sub(hitmap.term_area.y)
+            .min(term_rows.get().saturating_sub(1));
+        let sb = self.term_parser.screen().scrollback() as isize;
+        (c, vis_r as isize - sb)
+    }
+
+    fn word_span_at(&mut self, col: u16, live_r: isize, max_c: u16) -> ((u16, isize), (u16, isize)) {
+        let row_str = ui::extract_selection_text(
+            self.term_parser.screen_mut(),
+            ((0, live_r), (max_c, live_r)),
+        );
+        let mut byte_at_c = row_str.len();
+        let mut col_w = 0usize;
+        for (bi, ch) in row_str.char_indices() {
+            let cw = ui::char_display_width(ch);
+            if col_w + cw > col as usize {
+                byte_at_c = bi;
+                break;
+            }
+            col_w += cw;
+        }
+        let (sb, eb) = Self::word_range_at(&row_str, byte_at_c);
+        let sc = ui::display_width(&row_str[..sb]) as u16;
+        let ec = ui::display_width(&row_str[..eb])
+            .saturating_sub(1)
+            .max(sc as usize) as u16;
+        ((sc.min(max_c), live_r), (ec.min(max_c), live_r))
+    }
+
+    fn update_term_selection_at(&mut self, col: u16, row: u16, hitmap: &HitMap) {
+        let pos = self.term_pos_at(col, row, hitmap);
+        let max_c = self.term_parser.screen().size().1.get().saturating_sub(1);
+        match self.term_sel_mode {
+            TermSelMode::Char => {
+                if let Some(anchor) = self.term_sel_anchor {
+                    self.term_sel = Some((anchor, pos));
+                }
+            }
+            TermSelMode::Word => {
+                if let Some((a_start, a_end)) = self.term_sel_anchor_span {
+                    let cur_word = self.word_span_at(pos.0, pos.1, max_c);
+                    let p_key = (pos.1, pos.0);
+                    if p_key < (a_start.1, a_start.0) {
+                        self.term_sel = Some((cur_word.0, a_end));
+                    } else if p_key > (a_end.1, a_end.0) {
+                        self.term_sel = Some((a_start, cur_word.1));
+                    } else {
+                        self.term_sel = Some((a_start, a_end));
+                    }
+                }
+            }
+            TermSelMode::Line => {
+                if let Some((a_start, a_end)) = self.term_sel_anchor_span {
+                    if pos.1 < a_start.1 {
+                        self.term_sel = Some(((0, pos.1), a_end));
+                    } else if pos.1 > a_end.1 {
+                        self.term_sel = Some((a_start, (max_c, pos.1)));
+                    } else {
+                        self.term_sel = Some((a_start, a_end));
+                    }
+                }
+            }
+        }
+    }
+
+    fn scroll_terminal_by(&mut self, delta: isize) {
+        let cur = self.term_parser.screen().scrollback();
+        let next = if delta >= 0 {
+            cur.saturating_add(delta as usize)
+        } else {
+            cur.saturating_sub((-delta) as usize)
+        };
+        self.term_parser.screen_mut().set_scrollback(next);
+    }
+
+    fn edge_scroll_delta(&self, row: u16, hitmap: &HitMap) -> isize {
+        let top = hitmap.term_area.y;
+        let bottom = hitmap.term_area.y.saturating_add(hitmap.term_area.height);
+        if row < top {
+            return ((top - row) as isize).clamp(1, 3);
+        }
+        if row >= bottom {
+            return -(((row - bottom + 1) as isize).clamp(1, 3));
+        }
+        if hitmap.term_area.height >= 2 {
+            let sb = self.term_parser.screen().scrollback() as isize;
+            let anchor_live_r = self.term_sel_anchor.map(|a| a.1);
+            if row == top {
+                let top_live_r = -sb;
+                if anchor_live_r.is_some_and(|ar| ar > top_live_r) {
+                    return 1;
+                }
+            } else if row == bottom - 1 {
+                let bottom_vis_r = self.term_parser.screen().size().0.get().saturating_sub(1);
+                let bottom_live_r = bottom_vis_r as isize - sb;
+                if anchor_live_r.is_some_and(|ar| ar < bottom_live_r) {
+                    return -1;
+                }
+            }
+        }
+        0
+    }
+
+    fn tick_term_edge_scroll(&mut self, hitmap: &HitMap) -> bool {
+        if !self.selecting_terminal {
+            return false;
+        }
+        let Some((col, row)) = self.term_sel_drag_pos else {
+            return false;
+        };
+        let delta = self.edge_scroll_delta(row, hitmap);
+        if delta == 0 {
+            return false;
+        }
+        let prev_sb = self.term_parser.screen().scrollback();
+        self.scroll_terminal_by(delta);
+        self.update_term_selection_at(col, row, hitmap);
+        self.term_parser.screen().scrollback() != prev_sb
     }
 
     pub fn is_connected(&self) -> bool {
@@ -3138,17 +3299,80 @@ impl AppState {
         }
 
         // Native terminal mode
+        let ctrl_shift = key
+            .modifiers
+            .contains(KeyModifiers::CONTROL | KeyModifiers::SHIFT);
+        if ctrl_shift {
+            match key.code {
+                KeyCode::Char(c) if c.eq_ignore_ascii_case(&'c') => {
+                    if let Some(sel) = self.term_sel {
+                        self.copy_selection(sel);
+                    }
+                    return;
+                }
+                KeyCode::Char(c) if c.eq_ignore_ascii_case(&'v') => {
+                    if let Ok(mut cb) = Clipboard::new()
+                        && let Ok(text) = cb.get_text()
+                        && !text.is_empty()
+                    {
+                        self.handle_paste(text);
+                    }
+                    return;
+                }
+                _ => {}
+            }
+        }
+        if key.modifiers.contains(KeyModifiers::SHIFT) {
+            match key.code {
+                KeyCode::PageUp => {
+                    let page = self.term_parser.screen().size().0.get().saturating_sub(1).max(1) as isize;
+                    self.scroll_terminal_by(page);
+                    return;
+                }
+                KeyCode::PageDown => {
+                    let page = self.term_parser.screen().size().0.get().saturating_sub(1).max(1) as isize;
+                    self.scroll_terminal_by(-page);
+                    return;
+                }
+                _ => {}
+            }
+        }
+        let app_cursor = self.term_parser.screen().application_cursor();
         match key.code {
-            KeyCode::Up => self.send_bytes(b"\x1b[A".to_vec()),
-            KeyCode::Down => self.send_bytes(b"\x1b[B".to_vec()),
-            KeyCode::Right => self.send_bytes(b"\x1b[C".to_vec()),
-            KeyCode::Left => self.send_bytes(b"\x1b[D".to_vec()),
-            KeyCode::Home => self.send_bytes(b"\x1b[H".to_vec()),
-            KeyCode::End => self.send_bytes(b"\x1b[F".to_vec()),
+            KeyCode::Up => self.send_bytes(if app_cursor { b"\x1bOA" } else { b"\x1b[A" }.to_vec()),
+            KeyCode::Down => self.send_bytes(if app_cursor { b"\x1bOB" } else { b"\x1b[B" }.to_vec()),
+            KeyCode::Right => self.send_bytes(if app_cursor { b"\x1bOC" } else { b"\x1b[C" }.to_vec()),
+            KeyCode::Left => self.send_bytes(if app_cursor { b"\x1bOD" } else { b"\x1b[D" }.to_vec()),
+            KeyCode::Home => self.send_bytes(if app_cursor { b"\x1bOH" } else { b"\x1b[H" }.to_vec()),
+            KeyCode::End => self.send_bytes(if app_cursor { b"\x1bOF" } else { b"\x1b[F" }.to_vec()),
+            KeyCode::PageUp => self.send_bytes(b"\x1b[5~".to_vec()),
+            KeyCode::PageDown => self.send_bytes(b"\x1b[6~".to_vec()),
+            KeyCode::Insert => self.send_bytes(b"\x1b[2~".to_vec()),
             KeyCode::Tab => self.send_bytes(b"\t".to_vec()),
+            KeyCode::BackTab => self.send_bytes(b"\x1b[Z".to_vec()),
             KeyCode::Esc => self.send_bytes(vec![0x1B]),
             KeyCode::Backspace => self.send_bytes(vec![0x08]),
             KeyCode::Delete => self.send_bytes(b"\x1b[3~".to_vec()),
+            KeyCode::F(n) => {
+                let seq: Option<&[u8]> = match n {
+                    1 => Some(b"\x1bOP"),
+                    2 => Some(b"\x1bOQ"),
+                    3 => Some(b"\x1bOR"),
+                    4 => Some(b"\x1bOS"),
+                    5 => Some(b"\x1b[15~"),
+                    6 => Some(b"\x1b[17~"),
+                    7 => Some(b"\x1b[18~"),
+                    8 => Some(b"\x1b[19~"),
+                    9 => Some(b"\x1b[20~"),
+                    10 => Some(b"\x1b[21~"),
+                    11 => Some(b"\x1b[23~"),
+                    12 => Some(b"\x1b[24~"),
+                    _ => None,
+                };
+                if let Some(s) = seq {
+                    self.send_bytes(s.to_vec());
+                }
+            }
             KeyCode::Enter => self.send_bytes(self.serial_cfg.newline.bytes().to_vec()),
             KeyCode::Char(c) if key.modifiers.contains(KeyModifiers::CONTROL) => {
                 let lower = c.to_ascii_lowercase();
@@ -3156,6 +3380,13 @@ impl AppState {
                     let ctrl_byte = (lower as u8) - b'a' + 1;
                     self.send_bytes(vec![ctrl_byte]);
                 }
+            }
+            KeyCode::Char(c) if key.modifiers.contains(KeyModifiers::ALT) => {
+                let mut buf = [0u8; 4];
+                let s = c.encode_utf8(&mut buf);
+                let mut bytes = vec![0x1B];
+                bytes.extend_from_slice(&self.serial_cfg.in_charset.encode_str(s));
+                self.send_bytes(bytes);
             }
             KeyCode::Char(c) => {
                 let mut buf = [0u8; 4];
@@ -3211,6 +3442,13 @@ impl AppState {
             }
         }
         if !out.is_empty() {
+            if self.term_parser.screen().bracketed_paste() {
+                let mut wrapped = Vec::with_capacity(out.len() + 12);
+                wrapped.extend_from_slice(b"\x1b[200~");
+                wrapped.extend_from_slice(&out);
+                wrapped.extend_from_slice(b"\x1b[201~");
+                out = wrapped;
+            }
             if out.len() > 512 && !self.is_network {
                 for chunk in out.chunks(256) {
                     self.send_bytes(chunk.to_vec());
@@ -3482,10 +3720,110 @@ impl AppState {
         }
     }
 
+    fn send_mouse_report(&mut self, mouse: MouseEvent, hitmap: &HitMap) -> bool {
+        let mode = self.term_parser.screen().mouse_protocol_mode();
+        if mode == vt100::MouseProtocolMode::None || mouse.modifiers.contains(KeyModifiers::SHIFT) {
+            return false;
+        }
+        if !hitmap.in_term_area(mouse.column, mouse.row) || hitmap.in_dropdown(mouse.column, mouse.row) {
+            return false;
+        }
+        let enc = self.term_parser.screen().mouse_protocol_encoding();
+        let (term_rows, term_cols) = self.term_parser.screen().size();
+        let col = mouse
+            .column
+            .saturating_sub(hitmap.term_area.x)
+            .min(term_cols.get().saturating_sub(1));
+        let row = mouse
+            .row
+            .saturating_sub(hitmap.term_area.y)
+            .min(term_rows.get().saturating_sub(1));
+
+        let mut mod_bits: u8 = 0;
+        if mouse.modifiers.contains(KeyModifiers::ALT) {
+            mod_bits |= 8;
+        }
+        if mouse.modifiers.contains(KeyModifiers::CONTROL) {
+            mod_bits |= 16;
+        }
+
+        let (cb, is_release): (u8, bool) = match mouse.kind {
+            MouseEventKind::Down(btn) => {
+                let b = match btn {
+                    MouseButton::Left => 0,
+                    MouseButton::Middle => 1,
+                    MouseButton::Right => 2,
+                };
+                (b | mod_bits, false)
+            }
+            MouseEventKind::Up(btn) => {
+                if mode == vt100::MouseProtocolMode::Press {
+                    return false;
+                }
+                let b = if enc == vt100::MouseProtocolEncoding::Sgr {
+                    match btn {
+                        MouseButton::Left => 0,
+                        MouseButton::Middle => 1,
+                        MouseButton::Right => 2,
+                    }
+                } else {
+                    3
+                };
+                (b | mod_bits, true)
+            }
+            MouseEventKind::Drag(btn) => {
+                if !matches!(
+                    mode,
+                    vt100::MouseProtocolMode::ButtonMotion | vt100::MouseProtocolMode::AnyMotion
+                ) {
+                    return false;
+                }
+                let b = match btn {
+                    MouseButton::Left => 0,
+                    MouseButton::Middle => 1,
+                    MouseButton::Right => 2,
+                };
+                (b | 32 | mod_bits, false)
+            }
+            MouseEventKind::Moved => {
+                if mode != vt100::MouseProtocolMode::AnyMotion {
+                    return false;
+                }
+                (3 | 32 | mod_bits, false)
+            }
+            MouseEventKind::ScrollUp => (64 | mod_bits, false),
+            MouseEventKind::ScrollDown => (65 | mod_bits, false),
+            _ => return false,
+        };
+
+        let bytes = match enc {
+            vt100::MouseProtocolEncoding::Sgr => {
+                let suffix = if is_release { 'm' } else { 'M' };
+                format!("\x1b[<{};{};{}{}", cb, col + 1, row + 1, suffix).into_bytes()
+            }
+            vt100::MouseProtocolEncoding::Default | vt100::MouseProtocolEncoding::Utf8 => {
+                let x = 32u16.saturating_add(col + 1).min(255) as u8;
+                let y = 32u16.saturating_add(row + 1).min(255) as u8;
+                vec![0x1B, b'[', b'M', 32u8.saturating_add(cb), x, y]
+            }
+        };
+        self.send_bytes(bytes);
+        true
+    }
+
     fn handle_mouse(&mut self, mouse: MouseEvent, hitmap: &HitMap) {
         if self.is_collapsed() {
             self.resizing_input_box = false;
             self.dragging_scrollbar = None;
+        }
+
+        if !self.selecting_terminal
+            && !self.resizing_input_box
+            && self.dragging_scrollbar.is_none()
+            && self.press_origin_btn.is_none()
+            && self.send_mouse_report(mouse, hitmap)
+        {
+            return;
         }
 
         let on_drag_border = self.show_input_box
@@ -3532,18 +3870,12 @@ impl AppState {
                 return;
             }
             MouseEventKind::Drag(MouseButton::Left) if self.selecting_terminal => {
-                let (term_rows, term_cols) = self.term_parser.screen().size();
-                let c = mouse
-                    .column
-                    .saturating_sub(hitmap.term_area.x)
-                    .min(term_cols.get().saturating_sub(1));
-                let r = mouse
-                    .row
-                    .saturating_sub(hitmap.term_area.y)
-                    .min(term_rows.get().saturating_sub(1));
-                if let Some(anchor) = self.term_sel_anchor {
-                    self.term_sel = Some((anchor, (c, r)));
+                self.term_sel_drag_pos = Some((mouse.column, mouse.row));
+                let delta = self.edge_scroll_delta(mouse.row, hitmap);
+                if delta != 0 {
+                    self.scroll_terminal_by(delta);
                 }
+                self.update_term_selection_at(mouse.column, mouse.row, hitmap);
                 return;
             }
             MouseEventKind::Drag(MouseButton::Left) if self.selecting_input => {
@@ -3591,9 +3923,11 @@ impl AppState {
                     return;
                 }
                 if self.selecting_terminal {
+                    let mode = self.term_sel_mode;
                     self.selecting_terminal = false;
+                    self.term_sel_drag_pos = None;
                     if let Some(sel) = self.term_sel {
-                        if sel.0 != sel.1 {
+                        if sel.0 != sel.1 || mode != TermSelMode::Char {
                             self.copy_selection(sel);
                         } else {
                             self.term_sel = None;
@@ -3681,39 +4015,40 @@ impl AppState {
                     .row
                     .saturating_sub(hitmap.term_area.y)
                     .min(term_rows.get().saturating_sub(1));
+                let live_r = r as isize - self.term_parser.screen().scrollback() as isize;
+                if mouse.modifiers.contains(KeyModifiers::SHIFT)
+                    && let Some(anchor) = self.term_sel_anchor
+                {
+                    self.term_sel_mode = TermSelMode::Char;
+                    self.term_sel_anchor_span = None;
+                    self.selecting_terminal = true;
+                    self.term_sel_drag_pos = Some((mouse.column, mouse.row));
+                    self.term_sel = Some((anchor, (c, live_r)));
+                    return;
+                }
                 let clicks = self.record_click_count(mouse.column, mouse.row);
                 if clicks == 3 {
-                    let sel = ((0, r), (max_c, r));
-                    self.selecting_terminal = false;
-                    self.term_sel = Some(sel);
-                    self.copy_selection(sel);
-                } else if clicks == 2 {
-                    let row_str = ui::extract_selection_text(
-                        self.term_parser.screen(),
-                        ((0, r), (max_c, r)),
-                    );
-                    let mut byte_at_c = row_str.len();
-                    let mut col_w = 0usize;
-                    for (bi, ch) in row_str.char_indices() {
-                        let cw = ui::char_display_width(ch);
-                        if col_w + cw > c as usize {
-                            byte_at_c = bi;
-                            break;
-                        }
-                        col_w += cw;
-                    }
-                    let (sb, eb) = Self::word_range_at(&row_str, byte_at_c);
-                    let sc = ui::display_width(&row_str[..sb]) as u16;
-                    let ec = ui::display_width(&row_str[..eb])
-                        .saturating_sub(1)
-                        .max(sc as usize) as u16;
-                    let sel = ((sc.min(max_c), r), (ec.min(max_c), r));
-                    self.selecting_terminal = false;
-                    self.term_sel = Some(sel);
-                    self.copy_selection(sel);
-                } else {
+                    let span = ((0, live_r), (max_c, live_r));
+                    self.term_sel_mode = TermSelMode::Line;
+                    self.term_sel_anchor = Some(span.0);
+                    self.term_sel_anchor_span = Some(span);
                     self.selecting_terminal = true;
-                    self.term_sel_anchor = Some((c, r));
+                    self.term_sel_drag_pos = Some((mouse.column, mouse.row));
+                    self.term_sel = Some(span);
+                } else if clicks == 2 {
+                    let span = self.word_span_at(c, live_r, max_c);
+                    self.term_sel_mode = TermSelMode::Word;
+                    self.term_sel_anchor = Some(span.0);
+                    self.term_sel_anchor_span = Some(span);
+                    self.selecting_terminal = true;
+                    self.term_sel_drag_pos = Some((mouse.column, mouse.row));
+                    self.term_sel = Some(span);
+                } else {
+                    self.term_sel_mode = TermSelMode::Char;
+                    self.term_sel_anchor = Some((c, live_r));
+                    self.term_sel_anchor_span = None;
+                    self.selecting_terminal = true;
+                    self.term_sel_drag_pos = Some((mouse.column, mouse.row));
                     self.term_sel = None;
                 }
                 return;
@@ -3764,10 +4099,11 @@ impl AppState {
                 self.filter_scroll = self.filter_scroll.saturating_add(3).min(max_scroll);
                 return;
             }
-            let cur = self.term_parser.screen().scrollback();
-            self.term_parser
-                .screen_mut()
-                .set_scrollback(cur.saturating_add(3));
+            self.scroll_terminal_by(3);
+            if self.selecting_terminal {
+                self.term_sel_drag_pos = Some((mouse.column, mouse.row));
+                self.update_term_selection_at(mouse.column, mouse.row, hitmap);
+            }
             return;
         }
         if matches!(mouse.kind, MouseEventKind::ScrollDown)
@@ -3778,10 +4114,11 @@ impl AppState {
                 self.filter_scroll = self.filter_scroll.saturating_sub(3);
                 return;
             }
-            let cur = self.term_parser.screen().scrollback();
-            self.term_parser
-                .screen_mut()
-                .set_scrollback(cur.saturating_sub(3));
+            self.scroll_terminal_by(-3);
+            if self.selecting_terminal {
+                self.term_sel_drag_pos = Some((mouse.column, mouse.row));
+                self.update_term_selection_at(mouse.column, mouse.row, hitmap);
+            }
             return;
         }
 
@@ -4342,6 +4679,7 @@ fn main() -> io::Result<()> {
     let mut prev_buf: Option<Buffer> = None;
     let mut needs_redraw = true;
     let mut last_frame_at: Option<Instant> = None;
+    let mut last_edge_scroll_at = Instant::now();
     let mut last_cursor_bar: Option<bool> = None;
     let mut win_csi_u = WinCsiUSeq::new();
 
@@ -4399,6 +4737,13 @@ fn main() -> io::Result<()> {
 
         if app.should_quit {
             break;
+        }
+
+        if app.selecting_terminal && last_edge_scroll_at.elapsed() >= Duration::from_millis(50) {
+            if app.tick_term_edge_scroll(&hitmap) {
+                needs_redraw = true;
+            }
+            last_edge_scroll_at = Instant::now();
         }
 
         let poll_timeout = if needs_redraw {
@@ -4466,6 +4811,7 @@ fn main() -> io::Result<()> {
                     Event::FocusLost => {
                         pending_drag = None;
                         app.selecting_terminal = false;
+                        app.term_sel_drag_pos = None;
                         app.selecting_input = false;
                         app.resizing_input_box = false;
                         app.dragging_scrollbar = None;
@@ -4589,5 +4935,140 @@ mod tests {
         app.pre_input_clear();
         assert!(app.pre_input_buf.is_empty());
         assert_eq!(app.pre_input_cursor, 0);
+    }
+
+    #[test]
+    fn test_terminal_scroll_selection_and_extract() {
+        let mut app = AppState::new(80, 24);
+        let (rows_nz, cols_nz) = app.term_parser.screen().size();
+        let rows = rows_nz.get();
+        let cols = cols_nz.get();
+        for i in 0..40 {
+            app.feed_terminal(format!("row-{i:02}\r\n").as_bytes());
+        }
+        let mut hitmap = HitMap::default();
+        hitmap.term_area = ratatui::layout::Rect::new(0, 2, cols, rows);
+
+        // Start selection near top of live screen (visible row 1 -> live_r = 1)
+        app.handle_mouse(
+            MouseEvent {
+                kind: MouseEventKind::Down(MouseButton::Left),
+                column: 0,
+                row: 3,
+                modifiers: KeyModifiers::NONE,
+            },
+            &hitmap,
+        );
+        assert!(app.selecting_terminal);
+
+        // Drag above top edge of term_area: should scroll up into scrollback and extend selection
+        app.handle_mouse(
+            MouseEvent {
+                kind: MouseEventKind::Drag(MouseButton::Left),
+                column: 5,
+                row: 1,
+                modifiers: KeyModifiers::NONE,
+            },
+            &hitmap,
+        );
+        assert!(app.term_parser.screen().scrollback() > 0);
+        let sel = app.term_sel.expect("selection should exist after drag");
+        assert!(sel.1 .1 < 0, "drag above top should reach scrollback rows");
+
+        // Scroll wheel up while selecting should extend selection further into history
+        let prev_sb = app.term_parser.screen().scrollback();
+        app.handle_mouse(
+            MouseEvent {
+                kind: MouseEventKind::ScrollUp,
+                column: 5,
+                row: 2,
+                modifiers: KeyModifiers::NONE,
+            },
+            &hitmap,
+        );
+        assert_eq!(app.term_parser.screen().scrollback(), prev_sb + 3);
+        let sel_after_wheel = app.term_sel.expect("selection after wheel");
+        assert!(sel_after_wheel.1 .1 < sel.1 .1);
+
+        // Extract text across scrollback + live screen and verify scrollback position is preserved
+        let sb_before_extract = app.term_parser.screen().scrollback();
+        let extracted = ui::extract_selection_text(app.term_parser.screen_mut(), sel_after_wheel);
+        assert_eq!(app.term_parser.screen().scrollback(), sb_before_extract);
+        assert!(extracted.contains("row-"));
+        assert!(extracted.lines().count() > 1);
+
+        // Dragging down to the bottom visible row while scrolled up should auto-scroll down
+        let sb_before_down_drag = app.term_parser.screen().scrollback();
+        let bottom_row = hitmap.term_area.y + hitmap.term_area.height - 1;
+        app.handle_mouse(
+            MouseEvent {
+                kind: MouseEventKind::Drag(MouseButton::Left),
+                column: 5,
+                row: bottom_row,
+                modifiers: KeyModifiers::NONE,
+            },
+            &hitmap,
+        );
+        assert!(app.term_parser.screen().scrollback() < sb_before_down_drag);
+    }
+
+    #[test]
+    fn test_soft_wrap_copy_and_word_drag() {
+        let mut app = AppState::new(10, 6);
+        let (_rows_nz, cols_nz) = app.term_parser.screen().size();
+        let cols = cols_nz.get();
+        let long_line = "ABCDEFGHIJKLMNO";
+        app.feed_terminal(format!("{long_line}\r\nsecond\r\n").as_bytes());
+        let extracted = ui::extract_selection_text(
+            app.term_parser.screen_mut(),
+            ((0, 0), (cols - 1, 2)),
+        );
+        assert_eq!(extracted, format!("{long_line}\r\nsecond"));
+
+        // Double-click then drag across words on a line
+        let mut app2 = AppState::new(80, 24);
+        let r2 = app2.term_parser.screen().size().0.get();
+        app2.feed_terminal(b"alpha beta gamma\r\n");
+        let mut hitmap = HitMap::default();
+        hitmap.term_area = ratatui::layout::Rect::new(0, 0, 40, r2);
+        app2.handle_mouse(
+            MouseEvent {
+                kind: MouseEventKind::Down(MouseButton::Left),
+                column: 1,
+                row: 0,
+                modifiers: KeyModifiers::NONE,
+            },
+            &hitmap,
+        );
+        app2.handle_mouse(
+            MouseEvent {
+                kind: MouseEventKind::Up(MouseButton::Left),
+                column: 1,
+                row: 0,
+                modifiers: KeyModifiers::NONE,
+            },
+            &hitmap,
+        );
+        app2.handle_mouse(
+            MouseEvent {
+                kind: MouseEventKind::Down(MouseButton::Left),
+                column: 1,
+                row: 0,
+                modifiers: KeyModifiers::NONE,
+            },
+            &hitmap,
+        );
+        app2.handle_mouse(
+            MouseEvent {
+                kind: MouseEventKind::Drag(MouseButton::Left),
+                column: 7,
+                row: 0,
+                modifiers: KeyModifiers::NONE,
+            },
+            &hitmap,
+        );
+        let sel = app2.term_sel.expect("word drag selection");
+        let text = ui::extract_selection_text(app2.term_parser.screen_mut(), sel);
+        assert_eq!(text, "alpha beta");
     }
 }

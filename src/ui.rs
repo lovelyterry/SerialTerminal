@@ -143,7 +143,7 @@ fn vt_color_to_rt(c: vt100::Color) -> Color {
     }
 }
 
-pub fn normalized_selection(sel: ((u16, u16), (u16, u16))) -> ((u16, u16), (u16, u16)) {
+pub fn normalized_selection(sel: ((u16, isize), (u16, isize))) -> ((u16, isize), (u16, isize)) {
     let ((c1, r1), (c2, r2)) = sel;
     if r1 < r2 || (r1 == r2 && c1 <= c2) {
         ((c1, r1), (c2, r2))
@@ -152,7 +152,7 @@ pub fn normalized_selection(sel: ((u16, u16), (u16, u16))) -> ((u16, u16), (u16,
     }
 }
 
-fn is_cell_selected(col: u16, row: u16, sel: ((u16, u16), (u16, u16))) -> bool {
+fn is_cell_selected(col: u16, row: isize, sel: ((u16, isize), (u16, isize))) -> bool {
     let ((sc, sr), (ec, er)) = normalized_selection(sel);
     if row < sr || row > er {
         return false;
@@ -168,23 +168,43 @@ fn is_cell_selected(col: u16, row: u16, sel: ((u16, u16), (u16, u16))) -> bool {
     }
 }
 
-pub fn extract_selection_text(screen: &vt100::Screen, sel: ((u16, u16), (u16, u16))) -> String {
+pub fn extract_selection_text(
+    screen: &mut vt100::Screen,
+    sel: ((u16, isize), (u16, isize)),
+) -> String {
     let (rows_nz, cols_nz) = screen.size();
     let rows = rows_nz.get();
     let cols = cols_nz.get();
     let ((sc, sr), (ec, er)) = normalized_selection(sel);
-    let max_row = rows.saturating_sub(1);
+    let max_row = rows.saturating_sub(1) as isize;
     let max_col = cols.saturating_sub(1);
-    let sr = sr.min(max_row);
-    let er = er.min(max_row);
 
-    let mut lines: Vec<String> = Vec::new();
-    for r in sr..=er {
-        let start_c = if r == sr { sc.min(max_col) } else { 0 };
-        let end_c = if r == er { ec.min(max_col) } else { max_col };
+    let orig_sb = screen.scrollback();
+    screen.set_scrollback(usize::MAX);
+    let max_sb = screen.scrollback();
+    screen.set_scrollback(orig_sb);
+
+    let min_row = -(max_sb as isize);
+    let sr = sr.clamp(min_row, max_row);
+    let er = er.clamp(min_row, max_row);
+
+    let mut out = String::new();
+    for live_r in sr..=er {
+        let cur_sb = screen.scrollback() as isize;
+        let vis_r_isize = live_r + cur_sb;
+        if vis_r_isize < 0 || vis_r_isize >= rows as isize {
+            if live_r < 0 {
+                screen.set_scrollback((-live_r) as usize);
+            } else {
+                screen.set_scrollback(0);
+            }
+        }
+        let vis_r = (live_r + screen.scrollback() as isize).clamp(0, max_row) as u16;
+        let start_c = if live_r == sr { sc.min(max_col) } else { 0 };
+        let end_c = if live_r == er { ec.min(max_col) } else { max_col };
         let mut line = String::new();
         for c in start_c..=end_c {
-            if let Some(cell) = screen.cell(r, c) {
+            if let Some(cell) = screen.cell(vis_r, c) {
                 if cell.is_wide_continuation() {
                     continue;
                 }
@@ -198,9 +218,18 @@ pub fn extract_selection_text(screen: &vt100::Screen, sel: ((u16, u16), (u16, u1
                 line.push(' ');
             }
         }
-        lines.push(line.trim_end().to_string());
+        let wrapped = live_r < er && end_c == max_col && screen.row_wrapped(vis_r);
+        if wrapped {
+            out.push_str(&line);
+        } else {
+            out.push_str(line.trim_end());
+            if live_r < er {
+                out.push_str("\r\n");
+            }
+        }
     }
-    lines.join("\r\n")
+    screen.set_scrollback(orig_sb);
+    out
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -292,6 +321,7 @@ pub fn render_terminal_pane(area: Rect, app: &AppState, buf: &mut Buffer) {
     let base_abs_row = app.search_max_sb.saturating_sub(cur_sb);
     for r in 0..area.height {
         let abs_r = base_abs_row + r as usize;
+        let live_r = r as isize - cur_sb as isize;
         let (row_match_start, row_match_end) = if app.search_open && !app.search_matches.is_empty() {
             let start = app.search_matches.partition_point(|m| m.abs_row < abs_r);
             let end = start + app.search_matches[start..].partition_point(|m| m.abs_row == abs_r);
@@ -306,7 +336,7 @@ pub fn render_terminal_pane(area: Rect, app: &AppState, buf: &mut Buffer) {
             };
             let selected = app
                 .term_sel
-                .is_some_and(|sel| is_cell_selected(c, r, sel));
+                .is_some_and(|sel| is_cell_selected(c, live_r, sel));
             let search_hit = if !row_matches.is_empty() {
                 row_matches
                     .iter()
