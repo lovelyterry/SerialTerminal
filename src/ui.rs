@@ -346,9 +346,7 @@ pub fn render_terminal_pane(area: Rect, app: &AppState, buf: &mut Buffer) {
             } else {
                 None
             };
-            let style = if selected {
-                Style::default().fg(pal.sel_fg).bg(pal.sel_bg)
-            } else if let Some(idx) = search_hit {
+            let style = if !selected && let Some(idx) = search_hit {
                 if app.search_idx == Some(idx) {
                     Style::default()
                         .fg(pal.match_active_fg)
@@ -366,15 +364,6 @@ pub fn render_terminal_pane(area: Rect, app: &AppState, buf: &mut Buffer) {
                 if bg == Color::Reset {
                     bg = pal.term_bg;
                 }
-                if vt_cell.inverse() {
-                    std::mem::swap(&mut fg, &mut bg);
-                    if fg == Color::Reset {
-                        fg = Color::Black;
-                    }
-                    if bg == Color::Reset {
-                        bg = Color::White;
-                    }
-                }
                 let mut st = Style::default().fg(fg).bg(bg);
                 if vt_cell.bold() {
                     st = st.add_modifier(Modifier::BOLD);
@@ -384,6 +373,9 @@ pub fn render_terminal_pane(area: Rect, app: &AppState, buf: &mut Buffer) {
                 }
                 if vt_cell.underline() {
                     st = st.add_modifier(Modifier::UNDERLINED);
+                }
+                if vt_cell.inverse() ^ selected {
+                    st = st.add_modifier(Modifier::REVERSED);
                 }
                 st
             };
@@ -1159,11 +1151,16 @@ pub fn build_setting_rows(app: &AppState) -> Vec<(SettingItem, &'static str, Str
                 sb_val,
                 sb_col,
             ));
+            let (ft_val, ft_col) = if app.is_connected() {
+                (l.t(Tr::Select).to_string(), active_palette().accent)
+            } else {
+                (l.t(Tr::Disconnected).to_string(), Color::DarkGray)
+            };
             rows.push((
                 SettingItem::FileTransfer,
                 l.t(Tr::FileTransfer),
-                l.t(Tr::Select).to_string(),
-                active_palette().accent,
+                ft_val,
+                ft_col,
             ));
             if cfg!(windows) {
                 let (wt_val, wt_col) = if app.wt_integrated {
@@ -1972,7 +1969,7 @@ pub fn render_screen(screen_area: Rect, app: &AppState, hitmap: &mut HitMap) -> 
         let l = app.lang();
         let conn_active = app.in_settings && app.active_tab == SettingsTab::Connection;
         let adv_active = app.in_settings && app.active_tab == SettingsTab::Advanced;
-        let top_left: Vec<BarItem> = vec![
+        let mut top_left: Vec<BarItem> = vec![
             (
                 Some(PreInputAction::TabConnection),
                 format!(" {} ", l.t(Tr::PortTab)),
@@ -1999,11 +1996,7 @@ pub fn render_screen(screen_area: Rect, app: &AppState, hitmap: &mut HitMap) -> 
             } else {
                 format!("{} {}", app.serial_cfg.port_name, app.serial_cfg.baud_rate)
             };
-            let prefix = if xfer_active {
-                format!(" {spin_ch} ● {}", l.t(Tr::Connected))
-            } else {
-                format!(" ● {}", l.t(Tr::Connected))
-            };
+            let prefix = format!(" ● {}", l.t(Tr::Connected));
             let text = if target.is_empty() {
                 format!("{prefix} ")
             } else {
@@ -2072,32 +2065,7 @@ pub fn render_screen(screen_area: Rect, app: &AppState, hitmap: &mut HitMap) -> 
                 })
                 .collect()
         };
-        render_border_bar(
-            top_inner,
-            &mut full_buf,
-            hitmap,
-            BarStyle {
-                sep_ch: " ",
-                border: border_style,
-                min_right_keep: 1,
-            },
-            apply_press(top_left),
-            apply_press(top_right),
-        );
-
-        if top_bar_h >= 2 {
-            let xfer_rect = Rect::new(screen_area.x, screen_area.y + 1, screen_area.width, 1);
-            Paragraph::new(Line::from(Span::styled(
-                " ".repeat(xfer_rect.width as usize),
-                Style::default().bg(pal.box_bg),
-            )))
-            .render(xfer_rect, &mut full_buf);
-
-            let xfer_inner = if xfer_rect.width > 2 {
-                Rect::new(xfer_rect.x + 1, xfer_rect.y, xfer_rect.width - 2, 1)
-            } else {
-                xfer_rect
-            };
+        if xfer_active {
             let (status_txt, prog_opt) = if let Some(zm) = &app.zmodem {
                 (zm.status_text(), zm.progress_bytes())
             } else if let Some(xy) = &app.xymodem {
@@ -2105,9 +2073,8 @@ pub fn render_screen(screen_area: Rect, app: &AppState, hitmap: &mut HitMap) -> 
             } else {
                 (String::new(), None)
             };
-
             let cancel_label = format!(" {} ", l.t(Tr::Cancel));
-            let cancel_w = unicode_width::UnicodeWidthStr::width(cancel_label.as_str()) as u16;
+            let cancel_w = display_width(&cancel_label) as u16;
             let pct_str = match prog_opt {
                 Some((done, total)) if total > 0 => {
                     let pct = (done.saturating_mul(100) / total).min(100);
@@ -2116,11 +2083,19 @@ pub fn render_screen(screen_area: Rect, app: &AppState, hitmap: &mut HitMap) -> 
                 _ => String::new(),
             };
             let left_label = format!(" {spin_ch} {status_txt} ");
-            let left_w = unicode_width::UnicodeWidthStr::width(left_label.as_str()) as u16;
+            let base_left_w: u16 = top_left
+                .iter()
+                .map(|(_, lbl, _, _, _)| display_width(lbl) as u16 + 1)
+                .sum();
+            let right_w: u16 = top_right
+                .iter()
+                .map(|(_, lbl, _, _, _)| display_width(lbl) as u16 + 1)
+                .sum();
+            let avail = top_inner.width.saturating_sub(base_left_w + right_w + 2);
+            let left_w = display_width(&left_label) as u16;
             let pct_w = pct_str.len() as u16;
-            let fixed_w = left_w + pct_w + cancel_w + 3; // spaces + brackets
-            let bar_w = xfer_inner.width.saturating_sub(fixed_w).clamp(6, 36);
-
+            let fixed_w = left_w + pct_w + cancel_w + 4;
+            let bar_w = avail.saturating_sub(fixed_w).clamp(4, 24);
             let bar_str = if let Some((done, total)) = prog_opt {
                 let filled = ((done.saturating_mul(bar_w as u64)) / total.max(1)).min(bar_w as u64) as usize;
                 let empty = (bar_w as usize).saturating_sub(filled);
@@ -2139,31 +2114,35 @@ pub fn render_screen(screen_area: Rect, app: &AppState, hitmap: &mut HitMap) -> 
                 s.push(']');
                 s
             };
-
-            let xfer_left: Vec<BarItem> = vec![
-                (None, left_label, pal.accent, pal.box_bg, false),
-                (None, format!("{bar_str}{pct_str}"), Color::LightGreen, pal.box_bg, false),
-            ];
-            let xfer_right: Vec<BarItem> = vec![(
+            top_left.push((None, left_label, pal.accent, pal.box_bg, false));
+            top_left.push((
+                None,
+                format!("{bar_str}{pct_str}"),
+                Color::LightGreen,
+                pal.box_bg,
+                false,
+            ));
+            top_left.push((
                 Some(PreInputAction::CancelTransfer),
                 cancel_label,
                 pal.danger_fg,
                 pal.btn_bg,
                 false,
-            )];
-            render_border_bar(
-                xfer_inner,
-                &mut full_buf,
-                hitmap,
-                BarStyle {
-                    sep_ch: " ",
-                    border: border_style,
-                    min_right_keep: 1,
-                },
-                xfer_left,
-                apply_press(xfer_right),
-            );
+            ));
         }
+
+        render_border_bar(
+            top_inner,
+            &mut full_buf,
+            hitmap,
+            BarStyle {
+                sep_ch: " ",
+                border: border_style,
+                min_right_keep: 1,
+            },
+            apply_press(top_left),
+            apply_press(top_right),
+        );
     }
 
     // Bottom bordered resizable input box + bottom bar

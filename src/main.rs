@@ -1046,6 +1046,7 @@ impl AppState {
     }
 
     fn feed_terminal(&mut self, bytes: &[u8]) {
+        let prev_sb = self.term_parser.screen().scrollback();
         let prev_sb_len = self.term_parser.screen().scrollback_len();
         self.term_parser.process(bytes);
         let new_sb_len = self.term_parser.screen().scrollback_len();
@@ -1067,7 +1068,10 @@ impl AppState {
                 b.1 -= scrolled;
             }
         }
-        if !self.selecting_terminal {
+        if prev_sb > 0 {
+            let target_sb = prev_sb.saturating_add(scrolled.max(0) as usize);
+            self.term_parser.screen_mut().set_scrollback(target_sb);
+        } else {
             self.term_parser.screen_mut().set_scrollback(0);
         }
         if self.search_open {
@@ -1081,7 +1085,7 @@ impl AppState {
         let (cur_h, cur_w) = self.term_parser.screen().size();
         if cur_h != term_h || cur_w != term_w {
             self.term_parser.screen_mut().set_size(term_h, term_w);
-            self.term_sel = None;
+            self.clear_term_selection();
         }
     }
 
@@ -1137,7 +1141,6 @@ impl AppState {
                 }
             }
             self.last_notice = "ZMODEM 传输已取消".to_string();
-            self.feed_terminal("\r\n[ZMODEM 传输已取消]\r\n".as_bytes());
         }
         if let Some(mut xy) = self.xymodem.take() {
             let mut to_send = Vec::new();
@@ -1148,7 +1151,6 @@ impl AppState {
                 }
             }
             self.last_notice = "文件传输已取消".to_string();
-            self.feed_terminal("\r\n[文件传输已取消]\r\n".as_bytes());
         }
         self.title_dirty = true;
     }
@@ -1183,7 +1185,6 @@ impl AppState {
             }
             ZmodemOutcome::Done { notice, leftover } => {
                 self.last_notice = notice.clone();
-                self.feed_terminal(format!("\r\n[{notice}]\r\n").as_bytes());
                 self.title_dirty = true;
                 (leftover, true)
             }
@@ -1212,24 +1213,16 @@ impl AppState {
                     {
                         self.tx_bytes = self.tx_bytes.saturating_add(cmd_len);
                     }
-                    self.feed_terminal(
-                        format!(
-                            "\r\n[ZMODEM] 准备发送 {name} ({total}B)，已发送 rz 唤醒对端...\r\n"
-                        )
-                        .as_bytes(),
-                    );
+                    self.last_notice = format!("ZMODEM 准备发送 {name} ({total}B)，已发送 rz 唤醒对端...");
                 } else {
-                    self.feed_terminal(
-                        format!("\r\n[ZMODEM] 准备发送 {name} ({total}B)，等待对端就绪...\r\n")
-                            .as_bytes(),
-                    );
+                    self.last_notice = format!("ZMODEM 准备发送 {name} ({total}B)，等待对端就绪...");
                 }
+                self.title_dirty = true;
                 self.zmodem = Some(zm);
                 let _ = self.pump_zmodem(&[]);
             }
             Err(e) => {
-                self.last_notice = e.clone();
-                self.feed_terminal(format!("\r\n[ZMODEM] {e}\r\n").as_bytes());
+                self.last_notice = e;
                 self.title_dirty = true;
             }
         }
@@ -1265,7 +1258,6 @@ impl AppState {
             }
             XyOutcome::Done(notice) => {
                 self.last_notice = notice.clone();
-                self.feed_terminal(format!("\r\n[{notice}]\r\n").as_bytes());
                 self.title_dirty = true;
                 true
             }
@@ -1285,12 +1277,10 @@ impl AppState {
         }
         match ZmodemSession::new_receive_to(save_path) {
             Ok(zm) => {
-                self.feed_terminal(
-                    "\r\n[ZMODEM] 等待对端发送文件，按 Ctrl+C 取消...\r\n".as_bytes(),
-                );
                 self.zmodem = Some(zm);
                 self.pump_zmodem(&[]);
                 self.last_notice = "ZMODEM 等待接收...".to_string();
+                self.title_dirty = true;
             }
             Err(e) => {
                 self.last_notice = e;
@@ -1311,16 +1301,13 @@ impl AppState {
         }
         match XyModemSession::new_send(proto, path) {
             Ok(xy) => {
-                self.feed_terminal(
-                    format!("\r\n[{}] 等待对端就绪，按 Ctrl+C 取消...\r\n", proto.label())
-                        .as_bytes(),
-                );
+                self.last_notice = format!("{} 等待对端就绪...", proto.label());
+                self.title_dirty = true;
                 self.xymodem = Some(xy);
                 let _ = self.pump_xymodem(&[]);
             }
             Err(e) => {
-                self.last_notice = e.clone();
-                self.feed_terminal(format!("\r\n[{}] {e}\r\n", proto.label()).as_bytes());
+                self.last_notice = e;
                 self.title_dirty = true;
             }
         }
@@ -1339,16 +1326,13 @@ impl AppState {
         }
         match XyModemSession::new_receive(proto, save_path) {
             Ok(xy) => {
-                self.feed_terminal(
-                    format!("\r\n[{}] 等待发送端开始，按 Ctrl+C 取消...\r\n", proto.label())
-                        .as_bytes(),
-                );
+                self.last_notice = format!("{} 等待发送端开始...", proto.label());
+                self.title_dirty = true;
                 self.xymodem = Some(xy);
                 let _ = self.pump_xymodem(&[]);
             }
             Err(e) => {
-                self.last_notice = e.clone();
-                self.feed_terminal(format!("\r\n[{}] {e}\r\n", proto.label()).as_bytes());
+                self.last_notice = e;
                 self.title_dirty = true;
             }
         }
@@ -1580,6 +1564,40 @@ impl AppState {
         if let Some(writer) = self.log_file.as_mut() {
             let _ = writer.write_all(text.as_bytes());
         }
+    }
+
+    fn snap_terminal_to_bottom(&mut self) {
+        if self.term_parser.screen().scrollback() > 0 {
+            self.term_parser.screen_mut().set_scrollback(0);
+        }
+    }
+
+    fn clear_term_selection(&mut self) {
+        self.term_sel = None;
+        self.term_sel_anchor = None;
+        self.term_sel_anchor_span = None;
+    }
+
+    fn send_terminal_input(&mut self, bytes: Vec<u8>) {
+        self.snap_terminal_to_bottom();
+        self.clear_term_selection();
+        self.send_bytes(bytes);
+    }
+
+    fn paste_from_clipboard(&mut self) {
+        if let Ok(mut cb) = Clipboard::new()
+            && let Ok(text) = cb.get_text()
+            && !text.is_empty()
+        {
+            self.handle_paste(text);
+        }
+    }
+
+    fn paste_clipboard_to_terminal(&mut self) {
+        let prev_focus = self.focus_terminal;
+        self.focus_terminal = true;
+        self.paste_from_clipboard();
+        self.focus_terminal = prev_focus;
     }
 
     fn send_bytes(&mut self, bytes: Vec<u8>) {
@@ -1823,9 +1841,8 @@ impl AppState {
                     }
                     match ZmodemSession::new_receive() {
                         Ok(zm) => {
-                            self.feed_terminal(
-                                "\r\n[ZMODEM] 检测到传输请求，准备接收...\r\n".as_bytes(),
-                            );
+                            self.last_notice = "ZMODEM 检测到传输请求，准备接收...".to_string();
+                            self.title_dirty = true;
                             self.zmodem = Some(zm);
                             self.pump_zmodem(&combined[idx..]).0
                         }
@@ -1978,7 +1995,18 @@ impl AppState {
         {
             self.search_dirty = false;
             self.last_search_at = Instant::now();
+            let prev_sb = self.term_parser.screen().scrollback();
+            let prev_filter_scroll = self.filter_scroll;
+            let prev_filter_len = self.filter_lines.len();
             self.recompute_search();
+            if self.search_filter && prev_filter_scroll > 0 {
+                let added = self.filter_lines.len().saturating_sub(prev_filter_len);
+                let rows = self.term_parser.screen().size().0.get() as usize;
+                let max_scroll = self.filter_lines.len().saturating_sub(rows);
+                self.filter_scroll = prev_filter_scroll.saturating_add(added).min(max_scroll);
+            } else if prev_sb > 0 {
+                self.term_parser.screen_mut().set_scrollback(prev_sb);
+            }
             dirty = true;
         }
 
@@ -2320,7 +2348,9 @@ impl AppState {
             }
             SettingItem::FileTransfer => {
                 let l = self.lang();
-                if self.zmodem.is_some() || self.xymodem.is_some() {
+                if !self.is_connected() {
+                    self.last_notice = l.t(Tr::Disconnected).to_string();
+                } else if self.zmodem.is_some() || self.xymodem.is_some() {
                     self.last_notice = l.t(Tr::TransferInProgress).to_string();
                 } else if self.pending_dialog.is_some() {
                     self.last_notice = l.t(Tr::DialogAlreadyOpen).to_string();
@@ -2547,7 +2577,12 @@ impl AppState {
                 };
             }
             SettingItem::FileTransfer => {
-                self.open_dropdown(SettingItem::FileTransfer);
+                if !self.is_connected() {
+                    self.last_notice = self.lang().t(Tr::Disconnected).to_string();
+                    self.title_dirty = true;
+                } else {
+                    self.open_dropdown(SettingItem::FileTransfer);
+                }
             }
             SettingItem::IntegrateWindowsTerminal => {
                 self.run_integration(
@@ -2796,6 +2831,54 @@ impl AppState {
             return;
         }
 
+        if !self.is_collapsed()
+            && self.editing_item.is_none()
+            && let Some(dd_item) = self.dropdown.as_ref().map(|d| d.item)
+        {
+            let count = self.dropdown_options(dd_item).len();
+            let vis = dd_visible_rows.max(1);
+            match key.code {
+                KeyCode::Esc => {
+                    self.dropdown = None;
+                }
+                KeyCode::Up => {
+                    if count > 0
+                        && let Some(dd) = self.dropdown.as_mut()
+                    {
+                        dd.selected = if dd.selected == 0 {
+                            count - 1
+                        } else {
+                            dd.selected - 1
+                        };
+                        if dd.selected < dd.scroll {
+                            dd.scroll = dd.selected;
+                        } else if dd.selected >= dd.scroll + vis {
+                            dd.scroll = dd.selected + 1 - vis;
+                        }
+                    }
+                }
+                KeyCode::Down => {
+                    if count > 0
+                        && let Some(dd) = self.dropdown.as_mut()
+                    {
+                        dd.selected = (dd.selected + 1) % count;
+                        if dd.selected < dd.scroll {
+                            dd.scroll = dd.selected;
+                        } else if dd.selected >= dd.scroll + vis {
+                            dd.scroll = dd.selected + 1 - vis;
+                        }
+                    }
+                }
+                KeyCode::Enter | KeyCode::Char(' ') => {
+                    if let Some(idx) = self.dropdown.as_ref().map(|d| d.selected) {
+                        self.apply_dropdown_choice(idx);
+                    }
+                }
+                _ => {}
+            }
+            return;
+        }
+
         if !self.is_collapsed() && !self.focus_terminal && self.in_settings && !self.focus_input_in_split {
             if let Some(editing) = self.editing_item {
                 let mut cur = self.edit_cursor.min(self.edit_buf.len());
@@ -2896,51 +2979,6 @@ impl AppState {
                         if inline_input_allows(editing, &candidate) {
                             self.edit_buf.insert(cur, c);
                             self.edit_cursor = cur + c.len_utf8();
-                        }
-                    }
-                    _ => {}
-                }
-                return;
-            }
-
-            if let Some(dd_item) = self.dropdown.as_ref().map(|d| d.item) {
-                let count = self.dropdown_options(dd_item).len();
-                let vis = dd_visible_rows.max(1);
-                match key.code {
-                    KeyCode::Esc => {
-                        self.dropdown = None;
-                    }
-                    KeyCode::Up => {
-                        if count > 0
-                            && let Some(dd) = self.dropdown.as_mut()
-                        {
-                            dd.selected = if dd.selected == 0 {
-                                count - 1
-                            } else {
-                                dd.selected - 1
-                            };
-                            if dd.selected < dd.scroll {
-                                dd.scroll = dd.selected;
-                            } else if dd.selected >= dd.scroll + vis {
-                                dd.scroll = dd.selected + 1 - vis;
-                            }
-                        }
-                    }
-                    KeyCode::Down => {
-                        if count > 0
-                            && let Some(dd) = self.dropdown.as_mut()
-                        {
-                            dd.selected = (dd.selected + 1) % count;
-                            if dd.selected < dd.scroll {
-                                dd.scroll = dd.selected;
-                            } else if dd.selected >= dd.scroll + vis {
-                                dd.scroll = dd.selected + 1 - vis;
-                            }
-                        }
-                    }
-                    KeyCode::Enter | KeyCode::Char(' ') => {
-                        if let Some(idx) = self.dropdown.as_ref().map(|d| d.selected) {
-                            self.apply_dropdown_choice(idx);
                         }
                     }
                     _ => {}
@@ -3311,16 +3349,29 @@ impl AppState {
                     return;
                 }
                 KeyCode::Char(c) if c.eq_ignore_ascii_case(&'v') => {
-                    if let Ok(mut cb) = Clipboard::new()
-                        && let Ok(text) = cb.get_text()
-                        && !text.is_empty()
-                    {
-                        self.handle_paste(text);
-                    }
+                    self.paste_from_clipboard();
+                    return;
+                }
+                KeyCode::Home => {
+                    self.term_parser.screen_mut().set_scrollback(usize::MAX);
+                    return;
+                }
+                KeyCode::End => {
+                    self.term_parser.screen_mut().set_scrollback(0);
                     return;
                 }
                 _ => {}
             }
+        }
+        if key.modifiers == KeyModifiers::CONTROL && key.code == KeyCode::Insert {
+            if let Some(sel) = self.term_sel {
+                self.copy_selection(sel);
+            }
+            return;
+        }
+        if key.modifiers == KeyModifiers::SHIFT && key.code == KeyCode::Insert {
+            self.paste_from_clipboard();
+            return;
         }
         if key.modifiers.contains(KeyModifiers::SHIFT) {
             match key.code {
@@ -3338,47 +3389,57 @@ impl AppState {
             }
         }
         let app_cursor = self.term_parser.screen().application_cursor();
+        let mods = key.modifiers;
         match key.code {
-            KeyCode::Up => self.send_bytes(if app_cursor { b"\x1bOA" } else { b"\x1b[A" }.to_vec()),
-            KeyCode::Down => self.send_bytes(if app_cursor { b"\x1bOB" } else { b"\x1b[B" }.to_vec()),
-            KeyCode::Right => self.send_bytes(if app_cursor { b"\x1bOC" } else { b"\x1b[C" }.to_vec()),
-            KeyCode::Left => self.send_bytes(if app_cursor { b"\x1bOD" } else { b"\x1b[D" }.to_vec()),
-            KeyCode::Home => self.send_bytes(if app_cursor { b"\x1bOH" } else { b"\x1b[H" }.to_vec()),
-            KeyCode::End => self.send_bytes(if app_cursor { b"\x1bOF" } else { b"\x1b[F" }.to_vec()),
-            KeyCode::PageUp => self.send_bytes(b"\x1b[5~".to_vec()),
-            KeyCode::PageDown => self.send_bytes(b"\x1b[6~".to_vec()),
-            KeyCode::Insert => self.send_bytes(b"\x1b[2~".to_vec()),
-            KeyCode::Tab => self.send_bytes(b"\t".to_vec()),
-            KeyCode::BackTab => self.send_bytes(b"\x1b[Z".to_vec()),
-            KeyCode::Esc => self.send_bytes(vec![0x1B]),
-            KeyCode::Backspace => self.send_bytes(vec![0x08]),
-            KeyCode::Delete => self.send_bytes(b"\x1b[3~".to_vec()),
+            KeyCode::Up => self.send_terminal_input(encode_csi_or_ss3(app_cursor, 'A', mods)),
+            KeyCode::Down => self.send_terminal_input(encode_csi_or_ss3(app_cursor, 'B', mods)),
+            KeyCode::Right => self.send_terminal_input(encode_csi_or_ss3(app_cursor, 'C', mods)),
+            KeyCode::Left => self.send_terminal_input(encode_csi_or_ss3(app_cursor, 'D', mods)),
+            KeyCode::Home => self.send_terminal_input(encode_csi_or_ss3(app_cursor, 'H', mods)),
+            KeyCode::End => self.send_terminal_input(encode_csi_or_ss3(app_cursor, 'F', mods)),
+            KeyCode::PageUp => self.send_terminal_input(encode_tilde_key(5, mods)),
+            KeyCode::PageDown => self.send_terminal_input(encode_tilde_key(6, mods)),
+            KeyCode::Insert => self.send_terminal_input(encode_tilde_key(2, mods)),
+            KeyCode::Tab => self.send_terminal_input(b"\t".to_vec()),
+            KeyCode::BackTab => self.send_terminal_input(b"\x1b[Z".to_vec()),
+            KeyCode::Esc => self.send_terminal_input(vec![0x1B]),
+            KeyCode::Backspace => self.send_terminal_input(encode_backspace(mods)),
+            KeyCode::Delete => self.send_terminal_input(encode_tilde_key(3, mods)),
             KeyCode::F(n) => {
-                let seq: Option<&[u8]> = match n {
-                    1 => Some(b"\x1bOP"),
-                    2 => Some(b"\x1bOQ"),
-                    3 => Some(b"\x1bOR"),
-                    4 => Some(b"\x1bOS"),
-                    5 => Some(b"\x1b[15~"),
-                    6 => Some(b"\x1b[17~"),
-                    7 => Some(b"\x1b[18~"),
-                    8 => Some(b"\x1b[19~"),
-                    9 => Some(b"\x1b[20~"),
-                    10 => Some(b"\x1b[21~"),
-                    11 => Some(b"\x1b[23~"),
-                    12 => Some(b"\x1b[24~"),
+                let bytes = match n {
+                    1 => Some(encode_csi_or_ss3(true, 'P', mods)),
+                    2 => Some(encode_csi_or_ss3(true, 'Q', mods)),
+                    3 => Some(encode_csi_or_ss3(true, 'R', mods)),
+                    4 => Some(encode_csi_or_ss3(true, 'S', mods)),
+                    5 => Some(encode_tilde_key(15, mods)),
+                    6 => Some(encode_tilde_key(17, mods)),
+                    7 => Some(encode_tilde_key(18, mods)),
+                    8 => Some(encode_tilde_key(19, mods)),
+                    9 => Some(encode_tilde_key(20, mods)),
+                    10 => Some(encode_tilde_key(21, mods)),
+                    11 => Some(encode_tilde_key(23, mods)),
+                    12 => Some(encode_tilde_key(24, mods)),
                     _ => None,
                 };
-                if let Some(s) = seq {
-                    self.send_bytes(s.to_vec());
+                if let Some(s) = bytes {
+                    self.send_terminal_input(s);
                 }
             }
-            KeyCode::Enter => self.send_bytes(self.serial_cfg.newline.bytes().to_vec()),
+            KeyCode::Enter => {
+                let mut bytes = Vec::new();
+                if mods.contains(KeyModifiers::ALT) {
+                    bytes.push(0x1B);
+                }
+                bytes.extend_from_slice(self.serial_cfg.newline.bytes());
+                self.send_terminal_input(bytes);
+            }
             KeyCode::Char(c) if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                let lower = c.to_ascii_lowercase();
-                if lower.is_ascii_lowercase() {
-                    let ctrl_byte = (lower as u8) - b'a' + 1;
-                    self.send_bytes(vec![ctrl_byte]);
+                if let Some(ctrl_byte) = encode_ctrl_char(c) {
+                    if key.modifiers.contains(KeyModifiers::ALT) {
+                        self.send_terminal_input(vec![0x1B, ctrl_byte]);
+                    } else {
+                        self.send_terminal_input(vec![ctrl_byte]);
+                    }
                 }
             }
             KeyCode::Char(c) if key.modifiers.contains(KeyModifiers::ALT) => {
@@ -3386,13 +3447,13 @@ impl AppState {
                 let s = c.encode_utf8(&mut buf);
                 let mut bytes = vec![0x1B];
                 bytes.extend_from_slice(&self.serial_cfg.in_charset.encode_str(s));
-                self.send_bytes(bytes);
+                self.send_terminal_input(bytes);
             }
             KeyCode::Char(c) => {
                 let mut buf = [0u8; 4];
                 let s = c.encode_utf8(&mut buf);
                 let bytes = self.serial_cfg.in_charset.encode_str(s);
-                self.send_bytes(bytes);
+                self.send_terminal_input(bytes);
             }
             _ => {}
         }
@@ -3442,6 +3503,8 @@ impl AppState {
             }
         }
         if !out.is_empty() {
+            self.snap_terminal_to_bottom();
+            self.clear_term_selection();
             if self.term_parser.screen().bracketed_paste() {
                 let mut wrapped = Vec::with_capacity(out.len() + 12);
                 wrapped.extend_from_slice(b"\x1b[200~");
@@ -3469,7 +3532,7 @@ impl AppState {
         self.last_rate_tick = Instant::now();
         self.term_parser.process(b"\x1b[2J\x1b[3J\x1b[H");
         self.term_parser.screen_mut().set_scrollback(0);
-        self.term_sel = None;
+        self.clear_term_selection();
         self.last_notice = "已清屏".to_string();
         self.title_dirty = true;
     }
@@ -3509,7 +3572,7 @@ impl AppState {
         }
         match self.build_pre_input_bytes(&text) {
             Ok(bytes) if !bytes.is_empty() => {
-                self.send_bytes(bytes);
+                self.send_terminal_input(bytes);
                 if self.repeat_send && self.transport.is_some() {
                     self.next_repeat_at =
                         Instant::now().checked_add(Duration::from_millis(self.repeat_interval_ms));
@@ -3524,11 +3587,7 @@ impl AppState {
     }
 
     pub fn top_bar_height(&self, total_h: u16) -> u16 {
-        if (self.zmodem.is_some() || self.xymodem.is_some()) && total_h >= 4 {
-            2
-        } else {
-            1u16.min(total_h)
-        }
+        1u16.min(total_h)
     }
 
     pub fn top_settings_height(&self, total_h: u16) -> u16 {
@@ -3948,27 +4007,31 @@ impl AppState {
                     self.focus_input_in_split = false;
                     if let Some(sel) = self.term_sel.take() {
                         self.copy_selection(sel);
-                    } else if let Ok(mut cb) = Clipboard::new()
-                        && let Ok(text) = cb.get_text()
-                        && !text.is_empty()
-                    {
-                        let prev_focus = self.focus_terminal;
-                        self.focus_terminal = true;
-                        self.handle_paste(text);
-                        self.focus_terminal = prev_focus;
+                    } else {
+                        self.paste_clipboard_to_terminal();
                     }
                     return;
                 } else if self.show_input_box
                     && hitmap.in_input_area(mouse.column, mouse.row)
-                    && let Ok(mut cb) = Clipboard::new()
-                    && let Ok(text) = cb.get_text()
-                    && !text.is_empty()
                 {
                     self.focus_terminal = false;
                     self.focus_input_in_split = true;
-                    self.handle_paste(text);
+                    self.paste_from_clipboard();
                     return;
                 }
+            }
+            MouseEventKind::Down(MouseButton::Middle)
+                if hitmap.in_term_area(mouse.column, mouse.row)
+                    && !hitmap.in_dropdown(mouse.column, mouse.row) =>
+            {
+                if self.editing_item.is_some() {
+                    self.commit_inline_edit();
+                }
+                self.dropdown = None;
+                self.in_settings = false;
+                self.focus_input_in_split = false;
+                self.paste_clipboard_to_terminal();
+                return;
             }
             _ => {}
         }
@@ -4099,6 +4162,15 @@ impl AppState {
                 self.filter_scroll = self.filter_scroll.saturating_add(3).min(max_scroll);
                 return;
             }
+            if self.term_parser.screen().alternate_screen() && !self.selecting_terminal {
+                let seq = if self.term_parser.screen().application_cursor() {
+                    b"\x1bOA\x1bOA\x1bOA"
+                } else {
+                    b"\x1b[A\x1b[A\x1b[A"
+                };
+                self.send_bytes(seq.to_vec());
+                return;
+            }
             self.scroll_terminal_by(3);
             if self.selecting_terminal {
                 self.term_sel_drag_pos = Some((mouse.column, mouse.row));
@@ -4112,6 +4184,15 @@ impl AppState {
         {
             if self.search_open && self.search_filter && !self.pre_input_buf.is_empty() {
                 self.filter_scroll = self.filter_scroll.saturating_sub(3);
+                return;
+            }
+            if self.term_parser.screen().alternate_screen() && !self.selecting_terminal {
+                let seq = if self.term_parser.screen().application_cursor() {
+                    b"\x1bOB\x1bOB\x1bOB"
+                } else {
+                    b"\x1b[B\x1b[B\x1b[B"
+                };
+                self.send_bytes(seq.to_vec());
                 return;
             }
             self.scroll_terminal_by(-3);
@@ -4705,7 +4786,10 @@ fn main() -> io::Result<()> {
             let _ = queue!(out, BeginSynchronizedUpdate);
             flush_box_buffer(&mut out, &full_buf, prev_buf.as_ref())?;
             prev_buf = Some(full_buf);
-            if app.focus_terminal && app.term_parser.screen().scrollback() == 0 {
+            if app.focus_terminal
+                && app.term_parser.screen().scrollback() == 0
+                && !app.term_parser.screen().hide_cursor()
+            {
                 let (cy, cx) = app.term_parser.screen().cursor_position();
                 if cy < hitmap.term_area.height && cx < hitmap.term_area.width {
                     if last_cursor_bar != Some(false) {
@@ -4832,6 +4916,68 @@ fn main() -> io::Result<()> {
     Ok(())
 }
 
+fn xterm_mod_param(modifiers: KeyModifiers) -> Option<u8> {
+    let mut bits = 0u8;
+    if modifiers.contains(KeyModifiers::SHIFT) {
+        bits |= 1;
+    }
+    if modifiers.contains(KeyModifiers::ALT) {
+        bits |= 2;
+    }
+    if modifiers.contains(KeyModifiers::CONTROL) {
+        bits |= 4;
+    }
+    (bits > 0).then_some(1 + bits)
+}
+
+fn encode_csi_or_ss3(app_cursor: bool, final_byte: char, modifiers: KeyModifiers) -> Vec<u8> {
+    if let Some(m) = xterm_mod_param(modifiers) {
+        format!("\x1b[1;{m}{final_byte}").into_bytes()
+    } else if app_cursor {
+        format!("\x1bO{final_byte}").into_bytes()
+    } else {
+        format!("\x1b[{final_byte}").into_bytes()
+    }
+}
+
+fn encode_tilde_key(code: u8, modifiers: KeyModifiers) -> Vec<u8> {
+    if let Some(m) = xterm_mod_param(modifiers) {
+        format!("\x1b[{code};{m}~").into_bytes()
+    } else {
+        format!("\x1b[{code}~").into_bytes()
+    }
+}
+
+fn encode_ctrl_char(c: char) -> Option<u8> {
+    let lower = c.to_ascii_lowercase();
+    if lower.is_ascii_lowercase() {
+        return Some((lower as u8) - b'a' + 1);
+    }
+    match c {
+        ' ' | '@' | '2' => Some(0x00),
+        '[' | '3' => Some(0x1B),
+        '\\' | '4' => Some(0x1C),
+        ']' | '5' => Some(0x1D),
+        '^' | '6' => Some(0x1E),
+        '_' | '/' | '7' => Some(0x1F),
+        '8' => Some(0x7F),
+        _ => None,
+    }
+}
+
+fn encode_backspace(modifiers: KeyModifiers) -> Vec<u8> {
+    let ch = if modifiers.contains(KeyModifiers::CONTROL) {
+        0x08
+    } else {
+        0x7F
+    };
+    if modifiers.contains(KeyModifiers::ALT) {
+        vec![0x1B, ch]
+    } else {
+        vec![ch]
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -4946,8 +5092,10 @@ mod tests {
         for i in 0..40 {
             app.feed_terminal(format!("row-{i:02}\r\n").as_bytes());
         }
-        let mut hitmap = HitMap::default();
-        hitmap.term_area = ratatui::layout::Rect::new(0, 2, cols, rows);
+        let hitmap = HitMap {
+            term_area: ratatui::layout::Rect::new(0, 2, cols, rows),
+            ..Default::default()
+        };
 
         // Start selection near top of live screen (visible row 1 -> live_r = 1)
         app.handle_mouse(
@@ -5070,5 +5218,108 @@ mod tests {
         let sel = app2.term_sel.expect("word drag selection");
         let text = ui::extract_selection_text(app2.term_parser.screen_mut(), sel);
         assert_eq!(text, "alpha beta");
+    }
+
+    #[test]
+    fn test_scrollback_preserved_on_new_data_and_snaps_on_input() {
+        let mut app = AppState::new(80, 24);
+        let (rows_nz, cols_nz) = app.term_parser.screen().size();
+        let rows = rows_nz.get();
+        let cols = cols_nz.get();
+        for i in 0..40 {
+            app.feed_terminal(format!("line-{i:02}\r\n").as_bytes());
+        }
+        assert_eq!(app.term_parser.screen().scrollback(), 0);
+
+        let hitmap = HitMap {
+            term_area: ratatui::layout::Rect::new(0, 2, cols, rows),
+            ..Default::default()
+        };
+
+        // Scroll up with mouse wheel
+        app.handle_mouse(
+            MouseEvent {
+                kind: MouseEventKind::ScrollUp,
+                column: 5,
+                row: 5,
+                modifiers: KeyModifiers::NONE,
+            },
+            &hitmap,
+        );
+        let sb_before = app.term_parser.screen().scrollback();
+        assert_eq!(sb_before, 3);
+        let top_row_before = app.term_parser.screen().contents().lines().next().unwrap_or("").to_string();
+
+        // Receiving new data while scrolled up must not reset scrollback to 0,
+        // and should keep the visible viewport pinned to the same content.
+        for i in 40..45 {
+            app.feed_terminal(format!("line-{i:02}\r\n").as_bytes());
+        }
+        assert_eq!(app.term_parser.screen().scrollback(), sb_before + 5);
+        let top_row_after = app.term_parser.screen().contents().lines().next().unwrap_or("").to_string();
+        assert_eq!(top_row_after, top_row_before);
+
+        // Typing in terminal mode snaps back to bottom (Windows Terminal snapOnInput)
+        // and clears any active terminal selection
+        app.term_sel = Some(((0, 0), (4, 0)));
+        app.focus_terminal = true;
+        app.handle_key(
+            crossterm::event::KeyEvent::new(KeyCode::Char('a'), KeyModifiers::NONE),
+            rows as usize,
+            10,
+        );
+        assert_eq!(app.term_parser.screen().scrollback(), 0);
+        assert!(app.term_sel.is_none());
+
+        // When already at bottom, new data keeps scrollback at 0
+        app.feed_terminal(b"line-45\r\n");
+        assert_eq!(app.term_parser.screen().scrollback(), 0);
+
+        // Ctrl+Shift+Home jumps to top of scrollback, Ctrl+Shift+End jumps to bottom
+        app.handle_key(
+            crossterm::event::KeyEvent::new(
+                KeyCode::Home,
+                KeyModifiers::CONTROL | KeyModifiers::SHIFT,
+            ),
+            rows as usize,
+            10,
+        );
+        assert!(app.term_parser.screen().scrollback() > 0);
+        app.handle_key(
+            crossterm::event::KeyEvent::new(
+                KeyCode::End,
+                KeyModifiers::CONTROL | KeyModifiers::SHIFT,
+            ),
+            rows as usize,
+            10,
+        );
+        assert_eq!(app.term_parser.screen().scrollback(), 0);
+    }
+
+    #[test]
+    fn test_xterm_key_encoding_and_ctrl_chars() {
+        assert_eq!(encode_csi_or_ss3(false, 'C', KeyModifiers::NONE), b"\x1b[C");
+        assert_eq!(encode_csi_or_ss3(true, 'C', KeyModifiers::NONE), b"\x1bOC");
+        assert_eq!(
+            encode_csi_or_ss3(false, 'C', KeyModifiers::CONTROL),
+            b"\x1b[1;5C"
+        );
+        assert_eq!(
+            encode_csi_or_ss3(true, 'P', KeyModifiers::ALT | KeyModifiers::SHIFT),
+            b"\x1b[1;4P"
+        );
+        assert_eq!(encode_tilde_key(5, KeyModifiers::NONE), b"\x1b[5~");
+        assert_eq!(encode_tilde_key(3, KeyModifiers::CONTROL), b"\x1b[3;5~");
+        assert_eq!(encode_ctrl_char(' '), Some(0x00));
+        assert_eq!(encode_ctrl_char('c'), Some(0x03));
+        assert_eq!(encode_ctrl_char(']'), Some(0x1D));
+        assert_eq!(encode_ctrl_char('/'), Some(0x1F));
+        assert_eq!(encode_backspace(KeyModifiers::NONE), b"\x7f");
+        assert_eq!(encode_backspace(KeyModifiers::CONTROL), b"\x08");
+        assert_eq!(encode_backspace(KeyModifiers::ALT), b"\x1b\x7f");
+        assert_eq!(
+            encode_backspace(KeyModifiers::CONTROL | KeyModifiers::ALT),
+            b"\x1b\x08"
+        );
     }
 }
