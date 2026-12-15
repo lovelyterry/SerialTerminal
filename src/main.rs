@@ -209,7 +209,7 @@ pub struct AppState {
     pub focus_input_in_split: bool,
     pub focus_terminal: bool,
     resizing_input_box: bool,
-    dragging_scrollbar: Option<ScrollbarTarget>,
+    pub dragging_scrollbar: Option<ScrollbarTarget>,
     pressed_btn: Option<PressedButton>,
     press_origin_btn: Option<PressedButton>,
     button_flash: Option<(PressedButton, Instant)>,
@@ -232,6 +232,7 @@ pub struct AppState {
     last_spinner_tick: Instant,
     pub title_dirty: bool,
     pub term_parser: vt100::Parser,
+    pub term_max_sb: usize,
     pub term_sel: Option<((u16, isize), (u16, isize))>,
     term_sel_anchor: Option<(u16, isize)>,
     term_sel_anchor_span: Option<((u16, isize), (u16, isize))>,
@@ -355,7 +356,7 @@ impl AppState {
         };
         let term_parser = vt100::Parser::new(
             NonZeroU16::new(init_term_h).expect("non-zero"),
-            NonZeroU16::new(tw.max(1)).expect("non-zero"),
+            NonZeroU16::new(tw.saturating_sub(1).max(1)).expect("non-zero"),
             effective_sb,
         );
         Self {
@@ -445,6 +446,7 @@ impl AppState {
             filter_scroll: 0,
             search_idx: None,
             search_max_sb: 0,
+            term_max_sb: 0,
             search_dirty: false,
             last_search_at: Instant::now(),
             zmodem: None,
@@ -1068,7 +1070,7 @@ impl AppState {
                 b.1 -= scrolled;
             }
         }
-        if prev_sb > 0 {
+        if prev_sb > 0 || self.term_sel.is_some() || self.selecting_terminal {
             let target_sb = prev_sb.saturating_add(scrolled.max(0) as usize);
             self.term_parser.screen_mut().set_scrollback(target_sb);
         } else {
@@ -1081,12 +1083,19 @@ impl AppState {
 
     fn sync_term_size(&mut self, tw: u16, th: u16) {
         let term_h = NonZeroU16::new(self.term_height(tw, th)).expect("non-zero");
-        let term_w = NonZeroU16::new(tw.max(1)).expect("non-zero");
+        let term_w = NonZeroU16::new(tw.saturating_sub(1).max(1)).expect("non-zero");
         let (cur_h, cur_w) = self.term_parser.screen().size();
         if cur_h != term_h || cur_w != term_w {
             self.term_parser.screen_mut().set_size(term_h, term_w);
             self.clear_term_selection();
         }
+    }
+
+    fn refresh_term_max_sb(&mut self) {
+        let orig = self.term_parser.screen().scrollback();
+        self.term_parser.screen_mut().set_scrollback(usize::MAX);
+        self.term_max_sb = self.term_parser.screen().scrollback();
+        self.term_parser.screen_mut().set_scrollback(orig);
     }
 
     fn trigger_update_action(&mut self) {
@@ -3693,6 +3702,14 @@ impl AppState {
         };
         let next = sb.scroll_for_row(row);
         match target {
+            ScrollbarTarget::Terminal => {
+                let target_sb = sb.max_scroll.saturating_sub(next);
+                if self.search_open && self.search_filter && !self.pre_input_buf.is_empty() {
+                    self.filter_scroll = target_sb;
+                } else {
+                    self.term_parser.screen_mut().set_scrollback(target_sb);
+                }
+            }
             ScrollbarTarget::Settings => {
                 self.settings_scroll = next;
             }
@@ -3703,6 +3720,49 @@ impl AppState {
             ScrollbarTarget::Dropdown => {
                 if let Some(dd) = self.dropdown.as_mut() {
                     dd.scroll = next;
+                }
+            }
+        }
+    }
+
+    fn step_scrollbar(&mut self, target: ScrollbarTarget, delta: isize, sb: &ui::ScrollbarInfo) {
+        match target {
+            ScrollbarTarget::Terminal => {
+                if self.search_open && self.search_filter && !self.pre_input_buf.is_empty() {
+                    if delta < 0 {
+                        self.filter_scroll =
+                            self.filter_scroll.saturating_add(1).min(sb.max_scroll);
+                    } else {
+                        self.filter_scroll = self.filter_scroll.saturating_sub(1);
+                    }
+                } else {
+                    self.scroll_terminal_by(-delta);
+                }
+            }
+            ScrollbarTarget::Settings => {
+                if delta < 0 {
+                    self.settings_scroll = self.settings_scroll.saturating_sub(1);
+                } else {
+                    self.settings_scroll =
+                        self.settings_scroll.saturating_add(1).min(sb.max_scroll);
+                }
+            }
+            ScrollbarTarget::Input => {
+                if delta < 0 {
+                    self.input_scroll = self.input_scroll.saturating_sub(1);
+                    self.input_follow_bottom = false;
+                } else {
+                    self.input_scroll = self.input_scroll.saturating_add(1).min(sb.max_scroll);
+                    self.input_follow_bottom = self.input_scroll >= sb.max_scroll;
+                }
+            }
+            ScrollbarTarget::Dropdown => {
+                if let Some(dd) = self.dropdown.as_mut() {
+                    if delta < 0 {
+                        dd.scroll = dd.scroll.saturating_sub(1);
+                    } else {
+                        dd.scroll = dd.scroll.saturating_add(1).min(sb.max_scroll);
+                    }
                 }
             }
         }
@@ -4037,9 +4097,17 @@ impl AppState {
         }
 
         if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Left)) {
-            if let Some((target, _)) = hitmap.hit_scrollbar(mouse.column, mouse.row) {
+            if let Some((target, sb)) = hitmap.hit_scrollbar(mouse.column, mouse.row) {
                 self.focus_terminal = false;
                 self.term_sel = None;
+                if sb.rect.height >= 3 && mouse.row == sb.rect.y {
+                    self.step_scrollbar(target, -1, &sb);
+                    return;
+                }
+                if sb.rect.height >= 3 && mouse.row == sb.rect.y + sb.rect.height - 1 {
+                    self.step_scrollbar(target, 1, &sb);
+                    return;
+                }
                 self.dragging_scrollbar = Some(target);
                 self.apply_scrollbar_drag(target, mouse.row, hitmap);
                 return;
@@ -4152,10 +4220,13 @@ impl AppState {
             }
         }
 
-        if matches!(mouse.kind, MouseEventKind::ScrollUp)
-            && hitmap.in_term_area(mouse.column, mouse.row)
-            && !hitmap.in_dropdown(mouse.column, mouse.row)
-        {
+        let in_term_or_sb = (hitmap.in_term_area(mouse.column, mouse.row)
+            || hitmap
+                .hit_scrollbar(mouse.column, mouse.row)
+                .is_some_and(|(t, _)| t == ScrollbarTarget::Terminal))
+            && !hitmap.in_dropdown(mouse.column, mouse.row);
+
+        if matches!(mouse.kind, MouseEventKind::ScrollUp) && in_term_or_sb {
             if self.search_open && self.search_filter && !self.pre_input_buf.is_empty() {
                 let h = self.term_parser.screen().size().0.get() as usize;
                 let max_scroll = self.filter_lines.len().saturating_sub(h);
@@ -4178,10 +4249,7 @@ impl AppState {
             }
             return;
         }
-        if matches!(mouse.kind, MouseEventKind::ScrollDown)
-            && hitmap.in_term_area(mouse.column, mouse.row)
-            && !hitmap.in_dropdown(mouse.column, mouse.row)
-        {
+        if matches!(mouse.kind, MouseEventKind::ScrollDown) && in_term_or_sb {
             if self.search_open && self.search_filter && !self.pre_input_buf.is_empty() {
                 self.filter_scroll = self.filter_scroll.saturating_sub(3);
                 return;
@@ -4780,6 +4848,7 @@ fn main() -> io::Result<()> {
         if needs_redraw && frame_ready {
             let (tw, th) = crossterm::terminal::size().unwrap_or((80, 24));
             app.sync_term_size(tw, th);
+            app.refresh_term_max_sb();
             let term_area = Rect::new(0, 0, tw, th);
             let full_buf = ui::render_screen(term_area, &app, &mut hitmap);
             let mut out = io::stdout();
@@ -5321,5 +5390,165 @@ mod tests {
             encode_backspace(KeyModifiers::CONTROL | KeyModifiers::ALT),
             b"\x1b\x08"
         );
+    }
+
+    #[test]
+    fn test_terminal_scrollbar_render_drag_and_wheel() {
+        let mut app = AppState::new(80, 24);
+        app.sync_term_size(80, 24);
+        for i in 0..80 {
+            app.feed_terminal(format!("line-{i:03}\r\n").as_bytes());
+        }
+        app.refresh_term_max_sb();
+        assert!(app.term_max_sb > 0);
+
+        let mut hitmap = HitMap::default();
+        let buf = ui::render_screen(Rect::new(0, 0, 80, 24), &app, &mut hitmap);
+        assert_eq!(hitmap.term_area.width, 79);
+        let sb = hitmap.term_sb.expect("terminal scrollbar should be active");
+        assert_eq!(sb.rect.x, 79);
+        assert_eq!(sb.rect.width, 1);
+        assert_eq!(sb.max_scroll, app.term_max_sb);
+        assert_eq!(buf[(sb.rect.x, sb.rect.y)].symbol(), "▲");
+        assert_eq!(
+            buf[(sb.rect.x, sb.rect.y + sb.rect.height - 1)].symbol(),
+            "▼"
+        );
+
+        // Click top arrow (▲) -> steps scrollback up by 1 line
+        app.handle_mouse(
+            MouseEvent {
+                kind: MouseEventKind::Down(MouseButton::Left),
+                column: sb.rect.x,
+                row: sb.rect.y,
+                modifiers: KeyModifiers::NONE,
+            },
+            &hitmap,
+        );
+        assert_eq!(app.dragging_scrollbar, None);
+        assert_eq!(app.term_parser.screen().scrollback(), 1);
+
+        // Click bottom arrow (▼) -> steps scrollback down by 1 line back to 0
+        app.handle_mouse(
+            MouseEvent {
+                kind: MouseEventKind::Down(MouseButton::Left),
+                column: sb.rect.x,
+                row: sb.rect.y + sb.rect.height - 1,
+                modifiers: KeyModifiers::NONE,
+            },
+            &hitmap,
+        );
+        assert_eq!(app.term_parser.screen().scrollback(), 0);
+
+        // Click top of track -> scrolls to oldest history (max_scroll)
+        app.handle_mouse(
+            MouseEvent {
+                kind: MouseEventKind::Down(MouseButton::Left),
+                column: sb.rect.x,
+                row: sb.rect.y + 1,
+                modifiers: KeyModifiers::NONE,
+            },
+            &hitmap,
+        );
+        assert_eq!(app.dragging_scrollbar, Some(ScrollbarTarget::Terminal));
+        assert_eq!(app.term_parser.screen().scrollback(), sb.max_scroll);
+
+        // Drag to bottom of track -> returns to live bottom (0)
+        app.handle_mouse(
+            MouseEvent {
+                kind: MouseEventKind::Drag(MouseButton::Left),
+                column: sb.rect.x,
+                row: sb.rect.y + sb.rect.height - 2,
+                modifiers: KeyModifiers::NONE,
+            },
+            &hitmap,
+        );
+        assert_eq!(app.term_parser.screen().scrollback(), 0);
+
+        app.handle_mouse(
+            MouseEvent {
+                kind: MouseEventKind::Up(MouseButton::Left),
+                column: sb.rect.x,
+                row: sb.rect.y + sb.rect.height - 2,
+                modifiers: KeyModifiers::NONE,
+            },
+            &hitmap,
+        );
+        assert_eq!(app.dragging_scrollbar, None);
+
+        // Mouse wheel over scrollbar column should also scroll the terminal
+        app.handle_mouse(
+            MouseEvent {
+                kind: MouseEventKind::ScrollUp,
+                column: sb.rect.x,
+                row: sb.rect.y + 1,
+                modifiers: KeyModifiers::NONE,
+            },
+            &hitmap,
+        );
+        assert_eq!(app.term_parser.screen().scrollback(), 3);
+    }
+
+    #[test]
+    fn test_selection_locks_viewport_on_new_data() {
+        let mut app = AppState::new(80, 24);
+        app.sync_term_size(80, 24);
+        for i in 0..30 {
+            app.feed_terminal(format!("msg-{i:02}\r\n").as_bytes());
+        }
+        assert_eq!(app.term_parser.screen().scrollback(), 0);
+
+        let mut hitmap = HitMap::default();
+        let _buf = ui::render_screen(Rect::new(0, 0, 80, 24), &app, &mut hitmap);
+
+        // Select text while at the live bottom (scrollback == 0)
+        let row = hitmap.term_area.y + 1;
+        app.handle_mouse(
+            MouseEvent {
+                kind: MouseEventKind::Down(MouseButton::Left),
+                column: 0,
+                row,
+                modifiers: KeyModifiers::NONE,
+            },
+            &hitmap,
+        );
+        app.handle_mouse(
+            MouseEvent {
+                kind: MouseEventKind::Drag(MouseButton::Left),
+                column: 5,
+                row,
+                modifiers: KeyModifiers::NONE,
+            },
+            &hitmap,
+        );
+        let top_before = app
+            .term_parser
+            .screen()
+            .contents()
+            .lines()
+            .next()
+            .unwrap_or("")
+            .to_string();
+        let sel_before = app.term_sel.expect("selection should be active");
+        let extracted_before = ui::extract_selection_text(app.term_parser.screen_mut(), sel_before);
+
+        // Incoming data arrives while selection is active: viewport should stay pinned
+        for i in 30..36 {
+            app.feed_terminal(format!("msg-{i:02}\r\n").as_bytes());
+        }
+        assert_eq!(app.term_parser.screen().scrollback(), 6);
+        let top_after = app
+            .term_parser
+            .screen()
+            .contents()
+            .lines()
+            .next()
+            .unwrap_or("")
+            .to_string();
+        assert_eq!(top_after, top_before);
+
+        let sel_after = app.term_sel.expect("selection should remain active");
+        let extracted_after = ui::extract_selection_text(app.term_parser.screen_mut(), sel_after);
+        assert_eq!(extracted_after, extracted_before);
     }
 }

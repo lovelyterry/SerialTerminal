@@ -585,6 +585,7 @@ pub enum PressedButton {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScrollbarTarget {
+    Terminal,
     Settings,
     Input,
     Dropdown,
@@ -602,11 +603,16 @@ impl ScrollbarInfo {
         if self.max_scroll == 0 || self.rect.height <= 1 {
             return 0;
         }
-        let track_span = (self.rect.height as usize).saturating_sub(self.thumb_len);
+        let (track_y, track_h) = if self.rect.height >= 3 {
+            (self.rect.y + 1, self.rect.height as usize - 2)
+        } else {
+            (self.rect.y, self.rect.height as usize)
+        };
+        let track_span = track_h.saturating_sub(self.thumb_len);
         if track_span == 0 {
             return 0;
         }
-        let rel = (row.saturating_sub(self.rect.y) as usize).min(self.rect.height as usize - 1);
+        let rel = (row.saturating_sub(track_y) as usize).min(track_h - 1);
         let centered = rel.saturating_sub(self.thumb_len / 2).min(track_span);
         (centered * self.max_scroll + track_span / 2) / track_span
     }
@@ -626,6 +632,7 @@ pub struct HitMap {
     pub input_text_area: Option<Rect>,
     pub input_cursor_pos: Option<(u16, u16)>,
     pub input_line_ranges: Vec<(usize, usize)>,
+    pub term_sb: Option<ScrollbarInfo>,
     pub settings_sb: Option<ScrollbarInfo>,
     pub input_sb: Option<ScrollbarInfo>,
     pub dropdown_sb: Option<ScrollbarInfo>,
@@ -699,11 +706,17 @@ impl HitMap {
         {
             return Some((ScrollbarTarget::Input, sb));
         }
+        if let Some(sb) = self.term_sb
+            && rect_contains(sb.rect, col, row)
+        {
+            return Some((ScrollbarTarget::Terminal, sb));
+        }
         None
     }
 
     pub fn scrollbar_for(&self, target: ScrollbarTarget) -> Option<ScrollbarInfo> {
         match target {
+            ScrollbarTarget::Terminal => self.term_sb,
             ScrollbarTarget::Settings => self.settings_sb,
             ScrollbarTarget::Input => self.input_sb,
             ScrollbarTarget::Dropdown => self.dropdown_sb,
@@ -1560,7 +1573,6 @@ fn render_dropdown(
         .render(dd_list_area, buf);
 }
 
-#[allow(dead_code)]
 fn render_scrollbar(
     sb: Rect,
     buf: &mut Buffer,
@@ -1570,7 +1582,9 @@ fn render_scrollbar(
     max_scroll: usize,
     style: Style,
 ) -> ScrollbarInfo {
-    let track_h = sb.height as usize;
+    let total_h = sb.height as usize;
+    let has_arrows = total_h >= 3;
+    let track_h = if has_arrows { total_h - 2 } else { total_h };
     let thumb_len = ((visible * track_h) / total.max(1)).clamp(1, track_h);
     let track_span = track_h.saturating_sub(thumb_len);
     let thumb_start = if max_scroll == 0 || track_span == 0 {
@@ -1580,16 +1594,22 @@ fn render_scrollbar(
     };
     let thumb_end = thumb_start + thumb_len;
     let bg = style.bg.unwrap_or(Color::Reset);
-    let mut sb_lines: Vec<Line> = Vec::with_capacity(visible);
-    for r in 0..visible {
+    let track_style = Style::default().fg(Color::DarkGray).bg(bg);
+    let mut sb_lines: Vec<Line> = Vec::with_capacity(total_h);
+    if has_arrows {
+        let up_style = if start > 0 { style } else { track_style };
+        sb_lines.push(Line::from(Span::styled("▲", up_style)));
+    }
+    for r in 0..track_h {
         if r >= thumb_start && r < thumb_end {
             sb_lines.push(Line::from(Span::styled("█", style)));
         } else {
-            sb_lines.push(Line::from(Span::styled(
-                "│",
-                Style::default().fg(Color::DarkGray).bg(bg),
-            )));
+            sb_lines.push(Line::from(Span::styled("░", track_style)));
         }
+    }
+    if has_arrows {
+        let down_style = if start < max_scroll { style } else { track_style };
+        sb_lines.push(Line::from(Span::styled("▼", down_style)));
     }
     Paragraph::new(sb_lines).render(sb, buf);
     ScrollbarInfo {
@@ -1919,6 +1939,7 @@ pub fn render_screen(screen_area: Rect, app: &AppState, hitmap: &mut HitMap) -> 
     hitmap.input_text_area = None;
     hitmap.input_cursor_pos = None;
     hitmap.input_line_ranges.clear();
+    hitmap.term_sb = None;
     hitmap.settings_sb = None;
     hitmap.input_sb = None;
     hitmap.dropdown_sb = None;
@@ -1946,9 +1967,74 @@ pub fn render_screen(screen_area: Rect, app: &AppState, hitmap: &mut HitMap) -> 
         screen_area.width,
         term_h,
     );
-    hitmap.term_area = term_rect;
-    if term_rect.height > 0 && term_rect.width > 0 {
-        render_terminal_pane(term_rect, app, &mut full_buf);
+    if term_rect.height > 0 && term_rect.width > 1 {
+        let content_rect = Rect::new(
+            term_rect.x,
+            term_rect.y,
+            term_rect.width - 1,
+            term_rect.height,
+        );
+        let sb_rect = Rect::new(
+            term_rect.x + term_rect.width - 1,
+            term_rect.y,
+            1,
+            term_rect.height,
+        );
+        hitmap.term_area = content_rect;
+        render_terminal_pane(content_rect, app, &mut full_buf);
+
+        let visible = sb_rect.height as usize;
+        let (total, start, max_scroll) =
+            if app.search_open && app.search_filter && !app.pre_input_buf.is_empty() {
+                let total = app.filter_lines.len();
+                let max_scroll = total.saturating_sub(visible);
+                let cur_sb = app.filter_scroll.min(max_scroll);
+                (total, max_scroll.saturating_sub(cur_sb), max_scroll)
+            } else {
+                let max_scroll = app.term_max_sb;
+                let cur_sb = app.term_parser.screen().scrollback().min(max_scroll);
+                (
+                    visible.saturating_add(max_scroll),
+                    max_scroll.saturating_sub(cur_sb),
+                    max_scroll,
+                )
+            };
+        if max_scroll > 0 {
+            let thumb_fg = if app.dragging_scrollbar == Some(ScrollbarTarget::Terminal) {
+                pal.accent
+            } else {
+                pal.dim_fg
+            };
+            hitmap.term_sb = Some(render_scrollbar(
+                sb_rect,
+                &mut full_buf,
+                visible,
+                total,
+                start,
+                max_scroll,
+                Style::default().fg(thumb_fg).bg(pal.term_bg),
+            ));
+        } else {
+            let track_style = Style::default().fg(pal.border).bg(pal.term_bg);
+            let mut track: Vec<Line> = Vec::with_capacity(visible);
+            if visible >= 3 {
+                track.push(Line::from(Span::styled("▲", track_style)));
+                for _ in 1..visible - 1 {
+                    track.push(Line::from(Span::styled("░", track_style)));
+                }
+                track.push(Line::from(Span::styled("▼", track_style)));
+            } else {
+                for _ in 0..visible {
+                    track.push(Line::from(Span::styled("░", track_style)));
+                }
+            }
+            Paragraph::new(track).render(sb_rect, &mut full_buf);
+        }
+    } else {
+        hitmap.term_area = term_rect;
+        if term_rect.height > 0 && term_rect.width > 0 {
+            render_terminal_pane(term_rect, app, &mut full_buf);
+        }
     }
 
     // Top bar (端口, 设置, 连接状态, 收发统计, 重置, 清屏, 退出)
