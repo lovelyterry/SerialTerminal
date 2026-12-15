@@ -2001,7 +2001,7 @@ pub fn render_screen(screen_area: Rect, app: &AppState, hitmap: &mut HitMap) -> 
             };
         if max_scroll > 0 {
             let thumb_fg = if app.dragging_scrollbar == Some(ScrollbarTarget::Terminal) {
-                pal.accent
+                Color::White
             } else {
                 pal.dim_fg
             };

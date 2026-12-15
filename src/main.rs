@@ -3933,7 +3933,9 @@ impl AppState {
     fn handle_mouse(&mut self, mouse: MouseEvent, hitmap: &HitMap) {
         if self.is_collapsed() {
             self.resizing_input_box = false;
-            self.dragging_scrollbar = None;
+            if self.dragging_scrollbar != Some(ScrollbarTarget::Terminal) {
+                self.dragging_scrollbar = None;
+            }
         }
 
         if !self.selecting_terminal
@@ -5487,6 +5489,40 @@ mod tests {
             &hitmap,
         );
         assert_eq!(app.term_parser.screen().scrollback(), 3);
+
+        // Dragging terminal scrollbar must still work when collapsed (no settings, no input box)
+        app.in_settings = false;
+        app.show_input_box = false;
+        assert!(app.is_collapsed());
+        app.sync_term_size(80, 24);
+        app.refresh_term_max_sb();
+        let mut collapsed_hitmap = HitMap::default();
+        let _ = ui::render_screen(Rect::new(0, 0, 80, 24), &app, &mut collapsed_hitmap);
+        let csb = collapsed_hitmap
+            .term_sb
+            .expect("terminal scrollbar should be active when collapsed");
+        app.handle_mouse(
+            MouseEvent {
+                kind: MouseEventKind::Down(MouseButton::Left),
+                column: csb.rect.x,
+                row: csb.rect.y + 1,
+                modifiers: KeyModifiers::NONE,
+            },
+            &collapsed_hitmap,
+        );
+        assert_eq!(app.dragging_scrollbar, Some(ScrollbarTarget::Terminal));
+        assert_eq!(app.term_parser.screen().scrollback(), csb.max_scroll);
+        app.handle_mouse(
+            MouseEvent {
+                kind: MouseEventKind::Drag(MouseButton::Left),
+                column: csb.rect.x,
+                row: csb.rect.y + csb.rect.height - 2,
+                modifiers: KeyModifiers::NONE,
+            },
+            &collapsed_hitmap,
+        );
+        assert_eq!(app.dragging_scrollbar, Some(ScrollbarTarget::Terminal));
+        assert_eq!(app.term_parser.screen().scrollback(), 0);
     }
 
     #[test]
